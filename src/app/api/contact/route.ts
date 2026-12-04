@@ -1,0 +1,69 @@
+import { NextResponse } from "next/server";
+import { getDb } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const name = String(body.name || "").trim();
+    const email = String(body.email || "").trim().toLowerCase();
+    const phone = String(body.phone || "").trim();
+    const channel = String(body.channel || "web_form").trim();
+    const subject = String(body.subject || "General Inquiry").trim();
+    const message = String(body.message || "").trim();
+
+    if (!name || !email || !message) {
+      return NextResponse.json(
+        { error: "Please provide your name, email, and message." },
+        { status: 400 }
+      );
+    }
+
+    const db = getDb();
+    db.prepare(
+      `INSERT INTO contact_messages (name, email, phone, channel, subject, message, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'unread')`
+    ).run(name, email, phone, channel, subject, message);
+
+    return NextResponse.json(
+      {
+        ok: true,
+        message: "Message received! Our No Stress Concierge team will get back to you shortly.",
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("Contact submit error:", error);
+    return NextResponse.json({ error: "Could not send message right now." }, { status: 500 });
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || user.role !== "admin") {
+      return NextResponse.json({ error: "Admin access required." }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const id = Number(body.id);
+    const status = body.status === "unread" ? "unread" : "resolved";
+    const adminNote = String(body.admin_note ?? "").trim();
+
+    if (!id) {
+      return NextResponse.json({ error: "Message id required." }, { status: 400 });
+    }
+
+    const db = getDb();
+    db.prepare("UPDATE contact_messages SET status = ?, admin_note = ? WHERE id = ?").run(
+      status,
+      adminNote,
+      id
+    );
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    console.error("Contact update error:", error);
+    return NextResponse.json({ error: "Could not update inquiry." }, { status: 500 });
+  }
+}

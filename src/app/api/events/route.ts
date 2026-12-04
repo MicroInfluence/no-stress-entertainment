@@ -1,0 +1,198 @@
+import { NextResponse } from "next/server";
+import { getDb, toPlainArray } from "@/lib/db";
+import { getCurrentUser } from "@/lib/auth";
+import { slugify } from "@/lib/format";
+
+export async function GET(req: Request) {
+  try {
+    const db = getDb();
+    const user = await getCurrentUser();
+    const { searchParams } = new URL(req.url);
+    const vibe = searchParams.get("vibe");
+    const city = searchParams.get("city");
+    const q = searchParams.get("q")?.trim().toLowerCase();
+    const includeAll = searchParams.get("all") === "1" && user?.role === "admin";
+
+    const conditions: string[] = [];
+    const params: (string | number)[] = [];
+
+    if (!includeAll) {
+      conditions.push("e.status = 'published'");
+    }
+    if (vibe && vibe !== "All") {
+      conditions.push("e.vibe = ?");
+      params.push(vibe);
+    }
+    if (city && city !== "All Cities") {
+      conditions.push("e.city = ?");
+      params.push(city);
+    }
+    if (q) {
+      conditions.push(
+        "(LOWER(e.title) LIKE ? OR LOWER(e.venue) LIKE ? OR LOWER(e.tagline) LIKE ? OR LOWER(e.city) LIKE ?)"
+      );
+      const pattern = `%${q}%`;
+      params.push(pattern, pattern, pattern, pattern);
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+    const events = toPlainArray<Record<string, unknown>>(
+      db
+        .prepare(
+          `SELECT e.*, u.name as organizer_name, u.organization_name, u.verified as organizer_verified
+           FROM events e
+           JOIN users u ON u.id = e.organizer_id
+           ${whereClause}
+           ORDER BY e.featured DESC, e.event_date ASC`
+        )
+        .all(...params)
+    );
+
+    const tiers = toPlainArray<Record<string, unknown>>(
+      db.prepare("SELECT * FROM ticket_tiers ORDER BY price_ngn ASC").all()
+    );
+
+    const savedSet = new Set<number>();
+    if (user) {
+      const savedRows = toPlainArray<{ event_id: number }>(
+        db.prepare("SELECT event_id FROM saved_events WHERE user_id = ?").all(user.id)
+      );
+      savedRows.forEach((r) => savedSet.add(r.event_id));
+    }
+
+    const enriched = events.map((ev) => {
+      const evTiers: Array<Record<string, unknown> & { perks: string[]; remaining: number }> = tiers
+        .filter((t) => Number(t.event_id) === Number(ev.id))
+        .map((t) => ({
+          ...t,
+          perks: safeParseJsonArray(t.perks_json),
+          remaining: Math.max(0, Number(t.quantity_total) - Number(t.quantity_sold)),
+        }));
+      const minPrice = evTiers.length > 0 ? Math.min(...evTiers.map((t) => Number(t.price_ngn))) : 0;
+      const totalCapacity = evTiers.reduce((acc, t) => acc + Number(t.quantity_total), 0);
+      const totalSold = evTiers.reduce((acc, t) => acc + Number(t.quantity_sold), 0);
+
+      return {
+        ...ev,
+        highlights: safeParseJsonArray(ev.highlights_json),
+        tiers: evTiers,
+        min_price_ngn: minPrice,
+        total_capacity: totalCapacity,
+        total_sold: totalSold,
+        remaining_tickets: Math.max(0, totalCapacity - totalSold),
+        saved: savedSet.has(Number(ev.id)),
+      };
+    });
+
+    return NextResponse.json({ events: enriched });
+  } catch (error) {
+    console.error("GET /api/events error:", error);
+    return NextResponse.json({ error: "Failed to load events." }, { status: 500 });
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const user = await getCurrentUser();
+    if (!user || (user.role !== "organizer" && user.role !== "admin")) {
+      return NextResponse.json(
+        { error: "Organizer or Admin account required to publish events." },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json();
+    const title = String(body.title || "").trim();
+    const tagline = String(body.tagline || "").trim();
+    const description = String(body.description || "").trim();
+    const vibe = String(body.vibe || "Turn Up").trim();
+    const city = String(body.city || "Lagos").trim();
+    const venue = String(body.venue || "").trim();
+    const address = String(body.address || "").trim();
+    const eventDate = String(body.event_date || "").trim();
+    const doorsOpen = String(body.doors_open || "7:00 PM").trim();
+    const coverImage = String(body.cover_image || "/images/hero-concert.jpg").trim();
+    const highlights = Array.isArray(body.highlights)
+      ? body.highlights.map((h: unknown) => String(h).trim()).filter(Boolean)
+      : [];
+    const tiers = Array.isArray(body.tiers) ? body.tiers : [];
+
+    if (!title || !venue || !eventDate || !description || tiers.length === 0) {
+      return NextResponse.json(
+        { error: "Title, venue, date, description, and at least one ticket tier are required." },
+        { status: 400 }
+      );
+    }
+
+    const db = getDb();
+    let slug = slugify(title) || `event-${Date.now()}`;
+    const clash = db.prepare("SELECT id FROM events WHERE slug = ?").get(slug);
+    if (clash) {
+      slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
+    }
+
+    const initialStatus = user.role === "admin" || user.verified ? "published" : "pending";
+
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const evRes = db
+        .prepare(
+          `INSERT INTO events (slug, organizer_id, title, tagline, description, vibe, city, venue, address, event_date, doors_open, cover_image, featured, status, highlights_json)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
+        )
+        .run(
+          slug,
+          user.id,
+          title,
+          tagline || `Live at ${venue}, ${city}`,
+          description,
+          vibe,
+          city,
+          venue,
+          address || `${venue}, ${city}`,
+          new Date(eventDate).toISOString(),
+          doorsOpen,
+          coverImage,
+          initialStatus,
+          JSON.stringify(highlights)
+        );
+
+      const eventId = Number(evRes.lastInsertRowid);
+      const insertTier = db.prepare(
+        `INSERT INTO ticket_tiers (event_id, name, description, price_ngn, quantity_total, quantity_sold, perks_json)
+         VALUES (?, ?, ?, ?, ?, 0, ?)`
+      );
+
+      for (const tier of tiers) {
+        const tierName = String(tier.name || "Standard Pass").trim();
+        const tierDesc = String(tier.description || "").trim();
+        const price = Math.max(0, Math.round(Number(tier.price_ngn) || 0));
+        const qty = Math.max(1, Math.round(Number(tier.quantity_total) || 50));
+        const perks = Array.isArray(tier.perks)
+          ? tier.perks.map((p: unknown) => String(p).trim()).filter(Boolean)
+          : ["Instant QR Entry"];
+        insertTier.run(eventId, tierName, tierDesc, price, qty, JSON.stringify(perks));
+      }
+
+      db.exec("COMMIT");
+      return NextResponse.json({ ok: true, slug, eventId, status: initialStatus }, { status: 201 });
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+  } catch (error) {
+    console.error("POST /api/events error:", error);
+    return NextResponse.json({ error: "Could not create event." }, { status: 500 });
+  }
+}
+
+function safeParseJsonArray(raw: unknown): string[] {
+  if (typeof raw !== "string") return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}

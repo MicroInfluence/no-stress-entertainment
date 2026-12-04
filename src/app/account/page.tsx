@@ -1,0 +1,408 @@
+"use client";
+
+import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import {
+  Ticket,
+  Receipt,
+  Heart,
+  UserCog,
+  Sparkles,
+  LogIn,
+  MapPin,
+} from "lucide-react";
+import { useAuth } from "@/components/AuthContext";
+import { TicketItemData, TicketStubCard } from "@/components/TicketStubCard";
+import {
+  formatDateTimeShort,
+  formatEventDate,
+  formatNaira,
+} from "@/lib/format";
+
+interface OrderRecord {
+  id: number;
+  reference: string;
+  event_title: string;
+  event_slug: string;
+  tier_name: string;
+  quantity: number;
+  service_fee_ngn: number;
+  total_ngn: number;
+  payment_status: string;
+  payment_channel: string;
+  created_at: string;
+}
+
+interface SavedEventItem {
+  id: number;
+  slug: string;
+  title: string;
+  vibe: string;
+  city: string;
+  venue: string;
+  event_date: string;
+  cover_image: string;
+  min_price_ngn: number;
+}
+
+export default function AccountPage() {
+  const { user, loading: authLoading, openAuthModal, demoLogin, refreshUser, pushToast } =
+    useAuth();
+
+  const [tab, setTab] = useState<"tickets" | "orders" | "saved" | "profile">("tickets");
+  const [tickets, setTickets] = useState<TicketItemData[]>([]);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [savedEvents, setSavedEvents] = useState<SavedEventItem[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // Profile form
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [orgName, setOrgName] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const loadSummary = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    try {
+      const res = await fetch("/api/account/summary", { cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        setTickets(data.tickets || []);
+        setOrders(data.orders || []);
+        setSavedEvents(data.savedEvents || []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (user) {
+      setName(user.name);
+      setPhone(user.phone || "");
+      setOrgName(user.organization_name || "");
+      loadSummary();
+    }
+  }, [user, loadSummary]);
+
+  async function handleUnsave(slug: string) {
+    const res = await fetch(`/api/events/${slug}/save`, { method: "POST" });
+    if (res.ok) {
+      setSavedEvents((prev) => prev.filter((e) => e.slug !== slug));
+      pushToast("Removed from saved events.");
+    }
+  }
+
+  async function handleSaveProfile(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingProfile(true);
+    try {
+      const res = await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, phone, organization_name: orgName }),
+      });
+      if (res.ok) {
+        await refreshUser();
+        pushToast("Profile updated!");
+      }
+    } finally {
+      setSavingProfile(false);
+    }
+  }
+
+  if (authLoading) {
+    return (
+      <main className="container" style={{ padding: "64px 20px" }}>
+        <div className="panel" style={{ textAlign: "center", padding: 48 }}>
+          Loading your pass wallet...
+        </div>
+      </main>
+    );
+  }
+
+  if (!user) {
+    return (
+      <main>
+        <section className="portal-header">
+          <div className="container">
+            <div className="eyebrow">User Account &amp; QR Pass Wallet</div>
+            <h1 style={{ fontSize: "clamp(28px, 4vw, 40px)", color: "#fff" }}>
+              Your Tickets, Receipts &amp; Saved Nights
+            </h1>
+            <p style={{ color: "var(--nse-muted-dark)", marginTop: 8, maxWidth: 580 }}>
+              Sign in or try our instant demo Visitor account to view scannable QR tickets, Paystack payment receipts, and wishlisted events.
+            </p>
+          </div>
+        </section>
+
+        <section className="section">
+          <div className="container">
+            <div className="panel" style={{ maxWidth: 560, margin: "0 auto", textAlign: "center", padding: 38 }}>
+              <Ticket size={38} color="var(--nse-blue)" style={{ marginBottom: 12 }} />
+              <h2 style={{ fontSize: 24, marginBottom: 8 }}>Sign In to View Your Wallet</h2>
+              <p style={{ fontSize: 14, color: "var(--nse-slate)", marginBottom: 22 }}>
+                Every ticket purchased with your email automatically syncs into your wallet.
+              </p>
+              <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("login")}
+                  className="btn btn-primary"
+                >
+                  <LogIn size={16} /> Sign In / Register
+                </button>
+                <button
+                  type="button"
+                  onClick={() => demoLogin("ada@nostress.ng")}
+                  className="btn btn-black"
+                >
+                  <Sparkles size={16} /> Try Demo Visitor (Adaeze)
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      <section className="portal-header">
+        <div className="container" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
+          <div>
+            <div className="eyebrow">No Stress Member Wallet</div>
+            <h1 style={{ fontSize: "clamp(28px, 4vw, 38px)", color: "#fff" }}>
+              Welcome back, {user.name}
+            </h1>
+            <p style={{ fontSize: 14, color: "var(--nse-muted-dark)", marginTop: 6 }}>
+              {user.email} {user.phone ? `· ${user.phone}` : ""} · Role:{" "}
+              <strong style={{ color: "#fff", textTransform: "uppercase" }}>{user.role}</strong>
+            </p>
+          </div>
+          <Link href="/" className="btn btn-primary btn-sm">
+            Discover More Events
+          </Link>
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 32 }}>
+        <div className="container">
+          <div className="tabs-strip no-print">
+            <button
+              type="button"
+              className={`tab-btn ${tab === "tickets" ? "active" : ""}`}
+              onClick={() => setTab("tickets")}
+            >
+              <Ticket size={15} /> My QR Passes ({tickets.length})
+            </button>
+            <button
+              type="button"
+              className={`tab-btn ${tab === "orders" ? "active" : ""}`}
+              onClick={() => setTab("orders")}
+            >
+              <Receipt size={15} /> Paystack Receipts ({orders.length})
+            </button>
+            <button
+              type="button"
+              className={`tab-btn ${tab === "saved" ? "active" : ""}`}
+              onClick={() => setTab("saved")}
+            >
+              <Heart size={15} /> Saved Wishlist ({savedEvents.length})
+            </button>
+            <button
+              type="button"
+              className={`tab-btn ${tab === "profile" ? "active" : ""}`}
+              onClick={() => setTab("profile")}
+            >
+              <UserCog size={15} /> Account Settings
+            </button>
+          </div>
+
+          {loading ? (
+            <div className="panel" style={{ textAlign: "center", padding: 48 }}>
+              Loading your account data...
+            </div>
+          ) : (
+            <>
+              {tab === "tickets" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+                  {tickets.length === 0 ? (
+                    <div className="panel" style={{ textAlign: "center", padding: 48 }}>
+                      <h3 style={{ fontSize: 20, marginBottom: 8 }}>No active tickets yet</h3>
+                      <p style={{ color: "var(--nse-slate)", marginBottom: 18 }}>
+                        Pick an upcoming experience and check out seamlessly with Paystack.
+                      </p>
+                      <Link href="/" className="btn btn-primary">
+                        Explore Events
+                      </Link>
+                    </div>
+                  ) : (
+                    tickets.map((t) => <TicketStubCard key={t.ticket_code} ticket={t} />)
+                  )}
+                </div>
+              )}
+
+              {tab === "orders" && (
+                <div className="panel">
+                  <h2 style={{ fontSize: 20, marginBottom: 16 }}>Paystack Order &amp; Payment History</h2>
+                  {orders.length === 0 ? (
+                    <p style={{ color: "var(--nse-slate)" }}>No orders placed yet.</p>
+                  ) : (
+                    <div className="table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Paystack Ref</th>
+                            <th>Event</th>
+                            <th>Tier &amp; Qty</th>
+                            <th>Channel</th>
+                            <th>Total Paid</th>
+                            <th>Date</th>
+                            <th>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {orders.map((o) => (
+                            <tr key={o.id}>
+                              <td className="mono" style={{ fontWeight: 700 }}>
+                                {o.reference}
+                              </td>
+                              <td>
+                                <Link href={`/events/${o.event_slug}`} style={{ fontWeight: 700 }}>
+                                  {o.event_title}
+                                </Link>
+                              </td>
+                              <td>
+                                {o.quantity}× {o.tier_name}
+                              </td>
+                              <td style={{ textTransform: "uppercase", fontSize: 12 }}>
+                                {o.payment_channel.replace("_", " ")}
+                              </td>
+                              <td className="mono" style={{ fontWeight: 800 }}>
+                                {formatNaira(Number(o.total_ngn))}
+                              </td>
+                              <td>{formatDateTimeShort(o.created_at)}</td>
+                              <td>
+                                <span
+                                  className={`badge ${
+                                    o.payment_status === "paid" ? "badge-success" : "badge-warning"
+                                  }`}
+                                >
+                                  {o.payment_status.toUpperCase()}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {tab === "saved" && (
+                <div>
+                  {savedEvents.length === 0 ? (
+                    <div className="panel" style={{ textAlign: "center", padding: 48 }}>
+                      <h3 style={{ fontSize: 20, marginBottom: 8 }}>No wishlisted events yet</h3>
+                      <p style={{ color: "var(--nse-slate)", marginBottom: 16 }}>
+                        Tap the heart icon on any event card to save it for later.
+                      </p>
+                      <Link href="/" className="btn btn-outline">
+                        Browse Events
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="events-grid">
+                      {savedEvents.map((ev) => (
+                        <article key={ev.id} className="event-card">
+                          <Link href={`/events/${ev.slug}`} className="event-thumb">
+                            <img src={ev.cover_image} alt={ev.title} />
+                            <div className="event-thumb-top">
+                              <span className="badge-vibe">{ev.vibe}</span>
+                            </div>
+                          </Link>
+                          <div className="event-body">
+                            <div className="event-date-row">
+                              <span className="mono">{formatEventDate(ev.event_date)}</span>
+                              <span>{ev.city}</span>
+                            </div>
+                            <h3 className="event-title">{ev.title}</h3>
+                            <div className="event-venue">
+                              <MapPin size={14} /> {ev.venue}
+                            </div>
+                            <div className="event-footer">
+                              <div className="price-value">{formatNaira(Number(ev.min_price_ngn || 0))}</div>
+                              <div style={{ display: "flex", gap: 6 }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-outline btn-sm"
+                                  onClick={() => handleUnsave(ev.slug)}
+                                >
+                                  Remove
+                                </button>
+                                <Link href={`/events/${ev.slug}`} className="btn btn-primary btn-sm">
+                                  Book
+                                </Link>
+                              </div>
+                            </div>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {tab === "profile" && (
+                <div className="panel" style={{ maxWidth: 560 }}>
+                  <h2 style={{ fontSize: 20, marginBottom: 16 }}>Update Profile Details</h2>
+                  <form onSubmit={handleSaveProfile}>
+                    <div className="form-group">
+                      <label className="form-label">Full Name</label>
+                      <input
+                        className="input"
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Email Address</label>
+                      <input className="input" disabled value={user.email} />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">WhatsApp / Phone Number</label>
+                      <input
+                        className="input"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="+234 809 000 0000"
+                      />
+                    </div>
+                    {(user.role === "organizer" || user.role === "admin") && (
+                      <div className="form-group">
+                        <label className="form-label">Organization / Brand Name</label>
+                        <input
+                          className="input"
+                          value={orgName}
+                          onChange={(e) => setOrgName(e.target.value)}
+                        />
+                      </div>
+                    )}
+                    <button type="submit" disabled={savingProfile} className="btn btn-primary">
+                      {savingProfile ? "Saving..." : "Save Changes"}
+                    </button>
+                  </form>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}

@@ -1,0 +1,997 @@
+"use client";
+
+import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import {
+  CalendarPlus,
+  QrCode,
+  Wallet,
+  LayoutGrid,
+  CheckCircle2,
+  UserCheck,
+  Plus,
+  Trash2,
+  ExternalLink,
+} from "lucide-react";
+import { useAuth } from "@/components/AuthContext";
+import {
+  CURATED_COVERS,
+  EVENT_VIBES,
+  formatDateTimeShort,
+  formatEventDate,
+  formatNaira,
+} from "@/lib/format";
+
+interface OrganizerOverview {
+  organizer: {
+    id: number;
+    name: string;
+    organization_name: string;
+    verified: number;
+    paystack_subaccount_code: string;
+    bank_name: string;
+    account_number: string;
+  };
+  kpis: {
+    grossRevenueNgn: number;
+    totalTicketsSold: number;
+    activeEvents: number;
+    checkedInCount: number;
+    totalAttendeesCount: number;
+    paidOutNgn: number;
+    availableBalanceNgn: number;
+  };
+  events: Array<{
+    id: number;
+    slug: string;
+    title: string;
+    vibe: string;
+    city: string;
+    venue: string;
+    event_date: string;
+    status: string;
+    total_capacity: number;
+    total_sold: number;
+    gross_revenue_ngn: number;
+  }>;
+  attendees: Array<{
+    id: number;
+    ticket_code: string;
+    holder_name: string;
+    holder_email: string;
+    event_title: string;
+    tier_name: string;
+    price_ngn: number;
+    checked_in: number;
+    checked_in_at: string | null;
+  }>;
+  payouts: Array<{
+    id: number;
+    amount_ngn: number;
+    bank_name: string;
+    account_number: string;
+    reference: string;
+    status: string;
+    created_at: string;
+  }>;
+}
+
+export default function OrganizerPage() {
+  const { user, loading: authLoading, demoLogin, openAuthModal, refreshUser, pushToast } =
+    useAuth();
+
+  const [tab, setTab] = useState<"events" | "create" | "checkin" | "payouts">("events");
+  const [data, setData] = useState<OrganizerOverview | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  // Create Event Form State
+  const [title, setTitle] = useState("");
+  const [tagline, setTagline] = useState("");
+  const [description, setDescription] = useState("");
+  const [vibe, setVibe] = useState<string>("Live Music");
+  const [city, setCity] = useState("Lagos");
+  const [venue, setVenue] = useState("");
+  const [address, setAddress] = useState("");
+  const [eventDate, setEventDate] = useState(() => {
+    const d = new Date(Date.now() + 14 * 86400 * 1000);
+    return d.toISOString().slice(0, 16);
+  });
+  const [doorsOpen, setDoorsOpen] = useState("7:00 PM");
+  const [coverImage, setCoverImage] = useState(CURATED_COVERS[0].url);
+  const [highlightsText, setHighlightsText] = useState(
+    "Express QR Gate Entry, Live Headliners, Curated Cocktail Bar"
+  );
+  const [tiers, setTiers] = useState([
+    { name: "Standard Wave", description: "General arena entry", price_ngn: 12000, quantity_total: 200, perks: "Instant QR Pass, Arena Access" },
+    { name: "VIP Lounge", description: "Priority deck + welcome drink", price_ngn: 35000, quantity_total: 60, perks: "VIP Deck, Express Lane, Welcome Cocktail" },
+  ]);
+  const [creating, setCreating] = useState(false);
+
+  // QR Gate Check-In State
+  const [scanCode, setScanCode] = useState("NSE-WAVE-94K2");
+  const [scanResult, setScanResult] = useState<{
+    ok: boolean;
+    message: string;
+    already?: boolean;
+  } | null>(null);
+  const [checkingIn, setCheckingIn] = useState(false);
+
+  // Payouts & Bank State
+  const [bankName, setBankName] = useState("Access Bank");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [payoutAmount, setPayoutAmount] = useState(50000);
+  const [savingBank, setSavingBank] = useState(false);
+  const [requestingPayout, setRequestingPayout] = useState(false);
+
+  const canAccess = user && (user.role === "organizer" || user.role === "admin");
+
+  const loadDashboard = useCallback(async () => {
+    if (!canAccess) return;
+    setLoading(true);
+    try {
+      const res = await fetch("/api/organizer/overview", { cache: "no-store" });
+      if (res.ok) {
+        const json = (await res.json()) as OrganizerOverview;
+        setData(json);
+        if (json.organizer.bank_name) setBankName(json.organizer.bank_name);
+        if (json.organizer.account_number) setAccountNumber(json.organizer.account_number);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, [canAccess]);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  async function handleCreateEvent(e: React.FormEvent) {
+    e.preventDefault();
+    setCreating(true);
+    try {
+      const res = await fetch("/api/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          tagline,
+          description,
+          vibe,
+          city,
+          venue,
+          address,
+          event_date: eventDate,
+          doors_open: doorsOpen,
+          cover_image: coverImage,
+          highlights: highlightsText.split(",").map((s) => s.trim()).filter(Boolean),
+          tiers: tiers.map((t) => ({
+            name: t.name,
+            description: t.description,
+            price_ngn: Number(t.price_ngn),
+            quantity_total: Number(t.quantity_total),
+            perks: t.perks.split(",").map((p) => p.trim()).filter(Boolean),
+          })),
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        pushToast(out.error || "Could not create event.", "error");
+        return;
+      }
+      pushToast(
+        out.status === "published"
+          ? "Event is LIVE on No Stress Entertainment!"
+          : "Event submitted for Admin approval!"
+      );
+      setTitle("");
+      setTagline("");
+      setDescription("");
+      setVenue("");
+      await loadDashboard();
+      setTab("events");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function handleVerifyGate(codeOverride?: string) {
+    const code = (codeOverride ?? scanCode).trim();
+    if (!code) return;
+    setCheckingIn(true);
+    setScanResult(null);
+    try {
+      const res = await fetch("/api/tickets/checkin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticket_code: code }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        setScanResult({ ok: false, message: out.error || "Invalid ticket code." });
+        return;
+      }
+      setScanResult({
+        ok: true,
+        already: out.alreadyCheckedIn,
+        message: out.message,
+      });
+      await loadDashboard();
+    } finally {
+      setCheckingIn(false);
+    }
+  }
+
+  async function handleSaveBank(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingBank(true);
+    try {
+      const res = await fetch("/api/organizer/payouts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bank_name: bankName, account_number: accountNumber }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        pushToast(out.error || "Could not save bank details.", "error");
+        return;
+      }
+      pushToast(`Paystack Subaccount connected: ${out.paystack_subaccount_code}`);
+      await refreshUser();
+      await loadDashboard();
+    } finally {
+      setSavingBank(false);
+    }
+  }
+
+  async function handleRequestPayout(e: React.FormEvent) {
+    e.preventDefault();
+    setRequestingPayout(true);
+    try {
+      const res = await fetch("/api/organizer/payouts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ amount_ngn: payoutAmount }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        pushToast(out.error || "Could not trigger payout.", "error");
+        return;
+      }
+      pushToast(`Instant Paystack settlement sent! Ref: ${out.reference}`);
+      await loadDashboard();
+    } finally {
+      setRequestingPayout(false);
+    }
+  }
+
+  if (authLoading) {
+    return (
+      <main className="container" style={{ padding: "64px 20px" }}>
+        <div className="panel" style={{ textAlign: "center", padding: 48 }}>
+          Loading Organizer Studio...
+        </div>
+      </main>
+    );
+  }
+
+  if (!canAccess) {
+    return (
+      <main>
+        <section className="portal-header">
+          <div className="container">
+            <div className="eyebrow">No Stress Organizer Studio</div>
+            <h1 style={{ fontSize: "clamp(28px, 4vw, 42px)", color: "#fff" }}>
+              Sell Out Your Event. Automate Every Naira.
+            </h1>
+            <p style={{ color: "var(--nse-muted-dark)", marginTop: 8, maxWidth: 620 }}>
+              Create multi-tier ticketed experiences, split revenue automatically into your Nigerian bank via Paystack Subaccounts, and verify QR tickets at the gate.
+            </p>
+          </div>
+        </section>
+
+        <section className="section">
+          <div className="container">
+            <div className="panel" style={{ maxWidth: 600, margin: "0 auto", textAlign: "center", padding: 40 }}>
+              <CalendarPlus size={40} color="var(--nse-blue)" style={{ marginBottom: 12 }} />
+              <h2 style={{ fontSize: 24, marginBottom: 8 }}>Organizer Access Required</h2>
+              <p style={{ fontSize: 14, color: "var(--nse-slate)", marginBottom: 22 }}>
+                Sign in with an Organizer account—or try our pre-seeded PulseLagos Live organizer workspace in one click.
+              </p>
+              <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={() => demoLogin("organizer@nostress.ng")}
+                  className="btn btn-primary"
+                  id="organizer-gate-demo-btn"
+                >
+                  <UserCheck size={16} /> Sign In as Demo Organizer (Tunde)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("register")}
+                  className="btn btn-outline"
+                >
+                  Register New Organizer Brand
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      <section className="portal-header">
+        <div className="container" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 16 }}>
+          <div>
+            <div className="eyebrow">
+              Organizer Workspace · {data?.organizer.organization_name || user.name}
+            </div>
+            <h1 style={{ fontSize: "clamp(28px, 3.8vw, 38px)", color: "#fff" }}>
+              Events, QR Gate Check-In &amp; Paystack Payouts
+            </h1>
+            <p style={{ fontSize: 13, color: "var(--nse-muted-dark)", marginTop: 6 }}>
+              Subaccount:{" "}
+              <span className="mono" style={{ color: "#fff" }}>
+                {data?.organizer.paystack_subaccount_code || "Not linked yet"}
+              </span>{" "}
+              · Status:{" "}
+              <strong style={{ color: data?.organizer.verified ? "#6ef2b8" : "#ffd166" }}>
+                {data?.organizer.verified ? "Verified Partner ✓" : "Pending Admin Review"}
+              </strong>
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setTab("create")}
+            className="btn btn-primary"
+          >
+            <Plus size={16} /> Publish New Event
+          </button>
+        </div>
+      </section>
+
+      <section className="section" style={{ paddingTop: 30 }}>
+        <div className="container">
+          {data && (
+            <div className="kpi-grid">
+              <div className="kpi-card">
+                <div className="kpi-label">Gross Ticket Sales</div>
+                <div className="kpi-value">{formatNaira(data.kpis.grossRevenueNgn)}</div>
+                <div style={{ fontSize: 12, color: "var(--nse-blue)", fontWeight: 600, marginTop: 4 }}>
+                  Across {data.kpis.activeEvents} Live Event(s)
+                </div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-label">Total Tickets Sold</div>
+                <div className="kpi-value">{data.kpis.totalTicketsSold.toLocaleString()}</div>
+                <div style={{ fontSize: 12, color: "var(--nse-slate)", marginTop: 4 }}>
+                  Serialized QR Passes
+                </div>
+              </div>
+              <div className="kpi-card">
+                <div className="kpi-label">Gate Check-Ins</div>
+                <div className="kpi-value" style={{ color: "var(--nse-blue)" }}>
+                  {data.kpis.checkedInCount} / {data.kpis.totalAttendeesCount}
+                </div>
+                <div style={{ fontSize: 12, color: "var(--nse-slate)", marginTop: 4 }}>
+                  Recent Scannable Roster
+                </div>
+              </div>
+              <div className="kpi-card dark">
+                <div className="kpi-label">Available Settlement</div>
+                <div className="kpi-value">{formatNaira(data.kpis.availableBalanceNgn)}</div>
+                <div style={{ fontSize: 12, color: "#6ba4ff", fontWeight: 600, marginTop: 4 }}>
+                  Paid Out: {formatNaira(data.kpis.paidOutNgn)}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="tabs-strip">
+            <button
+              type="button"
+              className={`tab-btn ${tab === "events" ? "active" : ""}`}
+              onClick={() => setTab("events")}
+            >
+              <LayoutGrid size={15} /> Managed Events ({data?.events.length || 0})
+            </button>
+            <button
+              type="button"
+              className={`tab-btn ${tab === "create" ? "active" : ""}`}
+              onClick={() => setTab("create")}
+            >
+              <CalendarPlus size={15} /> Publish New Event
+            </button>
+            <button
+              type="button"
+              className={`tab-btn ${tab === "checkin" ? "active" : ""}`}
+              onClick={() => setTab("checkin")}
+            >
+              <QrCode size={15} /> QR Gate Check-In &amp; Guestlist
+            </button>
+            <button
+              type="button"
+              className={`tab-btn ${tab === "payouts" ? "active" : ""}`}
+              onClick={() => setTab("payouts")}
+            >
+              <Wallet size={15} /> Paystack Settlements
+            </button>
+          </div>
+
+          {loading && !data ? (
+            <div className="panel" style={{ textAlign: "center", padding: 48 }}>
+              Loading organizer metrics...
+            </div>
+          ) : (
+            <>
+              {/* TAB 1: MANAGED EVENTS */}
+              {tab === "events" && (
+                <div className="panel">
+                  <h2 style={{ fontSize: 20, marginBottom: 16 }}>Your Event Portfolio</h2>
+                  <div className="table-wrap">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Event</th>
+                          <th>Date &amp; Venue</th>
+                          <th>Vibe</th>
+                          <th>Sold / Capacity</th>
+                          <th>Gross Revenue</th>
+                          <th>Status</th>
+                          <th>Storefront</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data?.events.map((ev) => {
+                          const pct =
+                            ev.total_capacity > 0
+                              ? Math.min(100, Math.round((ev.total_sold / ev.total_capacity) * 100))
+                              : 0;
+                          return (
+                            <tr key={ev.id}>
+                              <td>
+                                <strong>{ev.title}</strong>
+                              </td>
+                              <td>
+                                {formatEventDate(ev.event_date)}
+                                <br />
+                                <span style={{ fontSize: 12, color: "var(--nse-slate)" }}>
+                                  {ev.venue}, {ev.city}
+                                </span>
+                              </td>
+                              <td>
+                                <span className="badge badge-blue">{ev.vibe}</span>
+                              </td>
+                              <td>
+                                <div className="mono" style={{ fontSize: 12, fontWeight: 700 }}>
+                                  {ev.total_sold} / {ev.total_capacity} ({pct}%)
+                                </div>
+                                <div
+                                  style={{
+                                    width: 110,
+                                    height: 6,
+                                    background: "var(--nse-ice)",
+                                    borderRadius: 99,
+                                    marginTop: 4,
+                                    overflow: "hidden",
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      width: `${pct}%`,
+                                      height: "100%",
+                                      background: "var(--nse-blue)",
+                                    }}
+                                  />
+                                </div>
+                              </td>
+                              <td className="mono" style={{ fontWeight: 800 }}>
+                                {formatNaira(Number(ev.gross_revenue_ngn))}
+                              </td>
+                              <td>
+                                <span
+                                  className={`badge ${
+                                    ev.status === "published" ? "badge-success" : "badge-warning"
+                                  }`}
+                                >
+                                  {ev.status.toUpperCase()}
+                                </span>
+                              </td>
+                              <td>
+                                <Link href={`/events/${ev.slug}`} className="btn btn-outline btn-sm">
+                                  View <ExternalLink size={12} />
+                                </Link>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 2: PUBLISH NEW EVENT */}
+              {tab === "create" && (
+                <div className="panel" style={{ maxWidth: 820 }}>
+                  <h2 style={{ fontSize: 22, marginBottom: 6 }}>Publish a New Ticketed Experience</h2>
+                  <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 20 }}>
+                    Verified organizers go live immediately with automated Paystack NGN checkout and QR pass minting.
+                  </p>
+
+                  <form onSubmit={handleCreateEvent}>
+                    <div className="form-row-2">
+                      <div className="form-group">
+                        <label className="form-label">Event Title</label>
+                        <input
+                          className="input"
+                          required
+                          value={title}
+                          onChange={(e) => setTitle(e.target.value)}
+                          placeholder="e.g. Electric Lagoon Boat Party"
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Short Tagline</label>
+                        <input
+                          className="input"
+                          value={tagline}
+                          onChange={(e) => setTagline(e.target.value)}
+                          placeholder="Sunset cruise, top DJs, zero queues."
+                        />
+                      </div>
+                    </div>
+
+                    <div className="form-row-2">
+                      <div className="form-group">
+                        <label className="form-label">Vibe Category</label>
+                        <select
+                          className="select"
+                          value={vibe}
+                          onChange={(e) => setVibe(e.target.value)}
+                        >
+                          {EVENT_VIBES.map((v) => (
+                            <option key={v} value={v}>
+                              {v}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">City</label>
+                        <select
+                          className="select"
+                          value={city}
+                          onChange={(e) => setCity(e.target.value)}
+                        >
+                          <option value="Lagos">Lagos</option>
+                          <option value="Abuja">Abuja</option>
+                          <option value="Port Harcourt">Port Harcourt</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="form-row-2">
+                      <div className="form-group">
+                        <label className="form-label">Venue Name</label>
+                        <input
+                          className="input"
+                          required
+                          value={venue}
+                          onChange={(e) => setVenue(e.target.value)}
+                          placeholder="e.g. Five Cowries Marina Jetty"
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Street Address</label>
+                        <input
+                          className="input"
+                          value={address}
+                          onChange={(e) => setAddress(e.target.value)}
+                          placeholder="Falomo, Ikoyi, Lagos"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="form-row-2">
+                      <div className="form-group">
+                        <label className="form-label">Event Date &amp; Start Time</label>
+                        <input
+                          className="input"
+                          type="datetime-local"
+                          required
+                          value={eventDate}
+                          onChange={(e) => setEventDate(e.target.value)}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Doors Open</label>
+                        <input
+                          className="input"
+                          value={doorsOpen}
+                          onChange={(e) => setDoorsOpen(e.target.value)}
+                          placeholder="6:30 PM"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Cover Artwork Preset</label>
+                      <select
+                        className="select"
+                        value={coverImage}
+                        onChange={(e) => setCoverImage(e.target.value)}
+                      >
+                        {CURATED_COVERS.map((c) => (
+                          <option key={c.url} value={c.url}>
+                            {c.label} ({c.url})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Full Event Description</label>
+                      <textarea
+                        className="textarea"
+                        rows={3}
+                        required
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder="Describe the music, atmosphere, dress code, and hospitality..."
+                      />
+                    </div>
+
+                    <div className="form-group">
+                      <label className="form-label">Highlights (Comma-separated)</label>
+                      <input
+                        className="input"
+                        value={highlightsText}
+                        onChange={(e) => setHighlightsText(e.target.value)}
+                      />
+                    </div>
+
+                    {/* Dynamic Ticket Tiers */}
+                    <div style={{ marginTop: 22, marginBottom: 18 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                        <h3 style={{ fontSize: 17 }}>Ticket Tiers (NGN)</h3>
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() =>
+                            setTiers((prev) => [
+                              ...prev,
+                              {
+                                name: "VIP Table",
+                                description: "Reserved group seating",
+                                price_ngn: 150000,
+                                quantity_total: 15,
+                                perks: "6 Passes, Bottle Service",
+                              },
+                            ])
+                          }
+                        >
+                          <Plus size={14} /> Add Tier
+                        </button>
+                      </div>
+
+                      {tiers.map((t, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            padding: 14,
+                            borderRadius: 12,
+                            background: "var(--nse-alabaster)",
+                            border: "1px solid var(--nse-border-light)",
+                            marginBottom: 10,
+                          }}
+                        >
+                          <div className="form-row-2">
+                            <div className="form-group" style={{ marginBottom: 8 }}>
+                              <label className="form-label">Tier Name</label>
+                              <input
+                                className="input"
+                                required
+                                value={t.name}
+                                onChange={(e) => {
+                                  const next = [...tiers];
+                                  next[idx].name = e.target.value;
+                                  setTiers(next);
+                                }}
+                              />
+                            </div>
+                            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, alignItems: "end", marginBottom: 8 }}>
+                              <div>
+                                <label className="form-label">Price (₦)</label>
+                                <input
+                                  className="input mono"
+                                  type="number"
+                                  min={0}
+                                  required
+                                  value={t.price_ngn}
+                                  onChange={(e) => {
+                                    const next = [...tiers];
+                                    next[idx].price_ngn = Number(e.target.value);
+                                    setTiers(next);
+                                  }}
+                                />
+                              </div>
+                              <div>
+                                <label className="form-label">Capacity</label>
+                                <input
+                                  className="input mono"
+                                  type="number"
+                                  min={1}
+                                  required
+                                  value={t.quantity_total}
+                                  onChange={(e) => {
+                                    const next = [...tiers];
+                                    next[idx].quantity_total = Number(e.target.value);
+                                    setTiers(next);
+                                  }}
+                                />
+                              </div>
+                              {tiers.length > 1 && (
+                                <button
+                                  type="button"
+                                  className="btn btn-outline btn-sm"
+                                  onClick={() => setTiers(tiers.filter((_, i) => i !== idx))}
+                                  aria-label="Remove tier"
+                                >
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <div className="form-row-2">
+                            <input
+                              className="input"
+                              placeholder="Short tier description"
+                              value={t.description}
+                              onChange={(e) => {
+                                const next = [...tiers];
+                                next[idx].description = e.target.value;
+                                setTiers(next);
+                              }}
+                            />
+                            <input
+                              className="input"
+                              placeholder="Perks (comma-separated)"
+                              value={t.perks}
+                              onChange={(e) => {
+                                const next = [...tiers];
+                                next[idx].perks = e.target.value;
+                                setTiers(next);
+                              }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <button type="submit" disabled={creating} className="btn btn-primary btn-lg">
+                      {creating ? "Publishing Event..." : "Publish Event & Enable Paystack Sales"}
+                    </button>
+                  </form>
+                </div>
+              )}
+
+              {/* TAB 3: QR GATE CHECK-IN & GUESTLIST */}
+              {tab === "checkin" && (
+                <div className="split-grid">
+                  <div className="panel">
+                    <h2 style={{ fontSize: 20, marginBottom: 6 }}>Live QR Gate Scanner / Verifier</h2>
+                    <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 16 }}>
+                      Scan a guest&apos;s QR code or enter their <code className="mono">NSE-XXXX-XXXX</code> serial to validate entry in real time.
+                    </p>
+
+                    <div style={{ display: "flex", gap: 10 }}>
+                      <input
+                        className="input mono"
+                        style={{ textTransform: "uppercase", fontWeight: 700 }}
+                        value={scanCode}
+                        onChange={(e) => setScanCode(e.target.value)}
+                        placeholder="NSE-WAVE-94K2"
+                        id="gate-checkin-input"
+                      />
+                      <button
+                        type="button"
+                        disabled={checkingIn}
+                        onClick={() => handleVerifyGate()}
+                        className="btn btn-primary"
+                        id="gate-checkin-btn"
+                      >
+                        <QrCode size={16} />
+                        {checkingIn ? "Checking..." : "Verify Gate"}
+                      </button>
+                    </div>
+
+                    {scanResult && (
+                      <div
+                        style={{
+                          marginTop: 14,
+                          padding: "14px 16px",
+                          borderRadius: 12,
+                          background: !scanResult.ok
+                            ? "var(--nse-danger-bg)"
+                            : scanResult.already
+                            ? "var(--nse-warning-bg)"
+                            : "var(--nse-success-bg)",
+                          color: !scanResult.ok
+                            ? "var(--nse-danger)"
+                            : scanResult.already
+                            ? "var(--nse-warning)"
+                            : "var(--nse-success)",
+                          fontWeight: 700,
+                          fontSize: 13,
+                        }}
+                      >
+                        {scanResult.message}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="panel">
+                    <h2 style={{ fontSize: 20, marginBottom: 14 }}>Attendee Guestlist</h2>
+                    <div className="table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Code</th>
+                            <th>Guest &amp; Event</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {data?.attendees.map((a) => (
+                            <tr key={a.id}>
+                              <td className="mono" style={{ fontWeight: 700 }}>
+                                {a.ticket_code}
+                              </td>
+                              <td>
+                                <strong>{a.holder_name}</strong>
+                                <br />
+                                <span style={{ fontSize: 12, color: "var(--nse-slate)" }}>
+                                  {a.event_title} · {a.tier_name}
+                                </span>
+                              </td>
+                              <td>
+                                {a.checked_in ? (
+                                  <span className="badge badge-success">
+                                    <CheckCircle2 size={12} /> Checked In
+                                  </span>
+                                ) : (
+                                  <span className="badge badge-blue">Valid Pass</span>
+                                )}
+                              </td>
+                              <td>
+                                {!a.checked_in && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-black btn-sm"
+                                    onClick={() => {
+                                      setScanCode(a.ticket_code);
+                                      handleVerifyGate(a.ticket_code);
+                                    }}
+                                  >
+                                    Check In
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 4: PAYSTACK SETTLEMENTS */}
+              {tab === "payouts" && (
+                <div className="split-grid">
+                  <div className="panel">
+                    <h2 style={{ fontSize: 20, marginBottom: 6 }}>Paystack Settlement Bank Account</h2>
+                    <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 16 }}>
+                      Ticket revenue automatically splits to your Paystack Subaccount upon checkout.
+                    </p>
+                    <form onSubmit={handleSaveBank}>
+                      <div className="form-group">
+                        <label className="form-label">Nigerian Settlement Bank</label>
+                        <select
+                          className="select"
+                          value={bankName}
+                          onChange={(e) => setBankName(e.target.value)}
+                        >
+                          <option value="Access Bank">Access Bank</option>
+                          <option value="GTBank">Guaranty Trust Bank (GTBank)</option>
+                          <option value="Zenith Bank">Zenith Bank</option>
+                          <option value="United Bank for Africa (UBA)">United Bank for Africa (UBA)</option>
+                          <option value="First Bank of Nigeria">First Bank of Nigeria</option>
+                          <option value="Kuda Bank">Kuda Microfinance Bank</option>
+                        </select>
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">10-Digit NUBAN Account Number</label>
+                        <input
+                          className="input mono"
+                          required
+                          maxLength={10}
+                          value={accountNumber}
+                          onChange={(e) => setAccountNumber(e.target.value)}
+                          placeholder="0094827165"
+                        />
+                      </div>
+                      <button type="submit" disabled={savingBank} className="btn btn-black">
+                        {savingBank ? "Linking..." : "Save & Sync Paystack Subaccount"}
+                      </button>
+                    </form>
+                  </div>
+
+                  <div className="panel">
+                    <h2 style={{ fontSize: 20, marginBottom: 6 }}>Instant Payout Transfer</h2>
+                    <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 16 }}>
+                      Available Balance:{" "}
+                      <strong className="mono" style={{ color: "var(--nse-blue)" }}>
+                        {formatNaira(data?.kpis.availableBalanceNgn || 0)}
+                      </strong>
+                    </p>
+                    <form onSubmit={handleRequestPayout} style={{ marginBottom: 22 }}>
+                      <div style={{ display: "flex", gap: 10 }}>
+                        <input
+                          className="input mono"
+                          type="number"
+                          min={5000}
+                          value={payoutAmount}
+                          onChange={(e) => setPayoutAmount(Number(e.target.value))}
+                        />
+                        <button type="submit" disabled={requestingPayout} className="btn btn-primary">
+                          {requestingPayout ? "Sending..." : "Withdraw NGN"}
+                        </button>
+                      </div>
+                    </form>
+
+                    <h3 style={{ fontSize: 15, marginBottom: 10 }}>Settlement History</h3>
+                    <div className="table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Reference</th>
+                            <th>Bank</th>
+                            <th>Amount</th>
+                            <th>Date</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {data?.payouts.map((p) => (
+                            <tr key={p.id}>
+                              <td className="mono" style={{ fontWeight: 700 }}>
+                                {p.reference}
+                              </td>
+                              <td>
+                                {p.bank_name} ({p.account_number.slice(-4)})
+                              </td>
+                              <td className="mono" style={{ fontWeight: 800 }}>
+                                {formatNaira(Number(p.amount_ngn))}
+                              </td>
+                              <td>{formatDateTimeShort(p.created_at)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </section>
+    </main>
+  );
+}
