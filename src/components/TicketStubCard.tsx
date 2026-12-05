@@ -2,7 +2,6 @@
 
 import React from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock, Copy, MapPin, Printer } from "lucide-react";
 import { formatEventDate, formatNaira } from "@/lib/format";
 import { useAuth } from "./AuthContext";
 
@@ -25,6 +24,42 @@ export interface TicketItemData {
   order_reference?: string;
 }
 
+function getTierVariant(tierName?: string): "vip" | "standard" {
+  const lower = (tierName || "").toLowerCase();
+  if (
+    lower.includes("vip") ||
+    lower.includes("table") ||
+    lower.includes("patron") ||
+    lower.includes("backstage") ||
+    lower.includes("front") ||
+    lower.includes("cabana")
+  ) {
+    return "vip";
+  }
+  return "standard";
+}
+
+function formatNumericDate(isoDate?: string): string {
+  if (!isoDate) return "UPCOMING";
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  const dd = String(d.getDate()).padStart(2, "0");
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const yy = String(d.getFullYear()).slice(-2);
+  return `${dd}-${mm}-${yy}`;
+}
+
+function buildBarcodeBars(code: string): number[] {
+  const bars: number[] = [];
+  const seed = code || "NSE-0000-0000";
+  for (let i = 0; i < 34; i++) {
+    const ch = seed.charCodeAt(i % seed.length);
+    const weight = ((ch * (i + 3)) % 4) + 1;
+    bars.push(weight);
+  }
+  return bars;
+}
+
 export function TicketStubCard({ ticket }: { ticket: TicketItemData }) {
   const { pushToast } = useAuth();
 
@@ -34,106 +69,163 @@ export function TicketStubCard({ ticket }: { ticket: TicketItemData }) {
   }
 
   const isCheckedIn = Number(ticket.checked_in) === 1;
+  const variant = getTierVariant(ticket.tier_name);
+  const shortDate = formatNumericDate(ticket.event_date);
+  const readableDate = ticket.event_date ? formatEventDate(ticket.event_date) : "Upcoming";
+  const barcodeBars = buildBarcodeBars(ticket.ticket_code);
 
   return (
-    <div className="ticket-stub-shell">
-      <div className="ticket-stub">
-        <div className="ticket-stub-left">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span className="badge badge-black">{ticket.tier_name || "Event Pass"}</span>
-            {isCheckedIn ? (
-              <span className="badge badge-blue">
-                <Clock size={12} /> Checked In at Gate
-              </span>
-            ) : (
-              <span className="badge badge-success">
-                <CheckCircle2 size={12} /> Valid Gate Pass
-              </span>
-            )}
-          </div>
-
-          <div>
-            <h3 style={{ fontSize: 24, marginBottom: 4 }}>
-              {ticket.event_slug ? (
-                <Link href={`/events/${ticket.event_slug}`} style={{ textDecoration: "none" }}>
-                  {ticket.event_title || "No Stress Live Experience"}
-                </Link>
-              ) : (
-                ticket.event_title || "No Stress Live Experience"
-              )}
-            </h3>
-            {(ticket.venue || ticket.city) && (
-              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--nse-slate)" }}>
-                <MapPin size={14} />
-                <span>
-                  {ticket.venue}
-                  {ticket.city ? `, ${ticket.city}` : ""}
+    <div className="nse-ticket-wrap" data-reveal="">
+      <div className={`nse-ticket nse-ticket--${variant}`}>
+        {/* ==================== LEFT MAIN PASS BODY ==================== */}
+        <div className="nse-ticket-main">
+          <div className="nse-ticket-top">
+            {/* Brand Lockup + Event Info */}
+            <div className="nse-ticket-brand-col">
+              <div className="nse-ticket-monogram-row">
+                <span className="nse-ticket-monogram">NSE</span>
+                <span className="nse-ticket-firm">
+                  NO STRESS
+                  <br />
+                  ENTERTAINMENT
                 </span>
               </div>
-            )}
-          </div>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-              gap: 12,
-              paddingTop: 14,
-              borderTop: "1px solid var(--nse-border-light)",
-              fontSize: 13,
-            }}
-          >
-            <div>
-              <div className="price-label">Attendee</div>
-              <div style={{ fontWeight: 700, marginTop: 2 }}>{ticket.holder_name}</div>
-            </div>
-            <div>
-              <div className="price-label">Date &amp; Doors</div>
-              <div style={{ fontWeight: 700, marginTop: 2 }}>
-                {ticket.event_date ? formatEventDate(ticket.event_date) : "Upcoming"}
-                {ticket.doors_open ? ` · ${ticket.doors_open}` : ""}
+              <div className="nse-ticket-event-block">
+                <h3 className="nse-ticket-title">
+                  {ticket.event_slug ? (
+                    <Link href={`/events/${ticket.event_slug}`}>
+                      {ticket.event_title || "No Stress Live Experience"}
+                    </Link>
+                  ) : (
+                    ticket.event_title || "No Stress Live Experience"
+                  )}
+                </h3>
+                {(ticket.venue || ticket.city) && (
+                  <div className="nse-ticket-venue">
+                    {ticket.venue}
+                    {ticket.city ? `, ${ticket.city}` : ""}
+                  </div>
+                )}
               </div>
             </div>
-            <div>
-              <div className="price-label">Tier Value</div>
-              <div className="mono" style={{ fontWeight: 800, color: "var(--nse-blue)", marginTop: 2 }}>
-                {ticket.price_ngn !== undefined ? formatNaira(Number(ticket.price_ngn)) : "Paid"}
+
+            {/* Right Serial Accent Block */}
+            <div className="nse-ticket-serial-col">
+              <span className={`badge ${isCheckedIn ? "badge-blue" : "badge-success"}`}>
+                {isCheckedIn ? "Checked In" : "Valid Gate Pass"}
+              </span>
+
+              <div className="nse-ticket-code-group">
+                <div className="nse-ticket-accent-bar-row">
+                  <span className="nse-ticket-accent-bar" />
+                  <span className="nse-ticket-micro-tag">NSE</span>
+                </div>
+                <div className="nse-ticket-serial mono">{ticket.ticket_code}</div>
+              </div>
+
+              <div className="nse-ticket-holder-meta">
+                <div>
+                  <span className="nse-ticket-meta-k">Holder</span>
+                  <span className="nse-ticket-meta-v">{ticket.holder_name}</span>
+                </div>
+                {ticket.price_ngn !== undefined && (
+                  <div>
+                    <span className="nse-ticket-meta-k">Value</span>
+                    <span className="nse-ticket-meta-v mono">
+                      {formatNaira(Number(ticket.price_ngn))}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
-          <div className="no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="btn btn-outline btn-sm" onClick={copyCode}>
-              <Copy size={13} /> Copy Code
-            </button>
-            <button type="button" className="btn btn-black btn-sm" onClick={() => window.print()}>
-              <Printer size={13} /> Print / Save PDF
-            </button>
+          {/* Bottom Full-Bleed Colored Tier Strip */}
+          <div className="nse-ticket-strip">
+            <div className="nse-ticket-strip-qr">
+              {ticket.qr_data_url ? (
+                <img
+                  src={ticket.qr_data_url}
+                  alt={`QR ${ticket.ticket_code}`}
+                  width={36}
+                  height={36}
+                />
+              ) : (
+                <span>QR</span>
+              )}
+            </div>
+            <span className="mono nse-ticket-strip-date">{shortDate}</span>
+            <span className="nse-ticket-strip-tier">{ticket.tier_name || "General Pass"}</span>
+            <span className="mono nse-ticket-strip-time">
+              {ticket.doors_open ? `Doors ${ticket.doors_open}` : readableDate}
+            </span>
           </div>
         </div>
 
-        <div className="ticket-stub-right">
-          {ticket.qr_data_url ? (
-            <div className="qr-frame">
-              <img
-                src={ticket.qr_data_url}
-                alt={`QR Ticket ${ticket.ticket_code}`}
-                width={138}
-                height={138}
-                style={{ display: "block" }}
-              />
+        {/* ==================== PERFORATED TEAR SEAM ==================== */}
+        <div className="nse-ticket-perf" aria-hidden="true" />
+
+        {/* ==================== RIGHT JET-BLACK TEAR-OFF STUB ==================== */}
+        <div className="nse-ticket-stub">
+          <div className="nse-ticket-stub-top">
+            <div className="nse-ticket-stub-qr">
+              {ticket.qr_data_url ? (
+                <img
+                  src={ticket.qr_data_url}
+                  alt={`Scannable QR Ticket ${ticket.ticket_code}`}
+                  width={94}
+                  height={94}
+                />
+              ) : (
+                <span className="mono" style={{ fontSize: 11, fontWeight: 700, color: "#070a12" }}>
+                  QR READY
+                </span>
+              )}
             </div>
-          ) : (
-            <div className="qr-frame" style={{ padding: 24, fontWeight: 700 }}>
-              QR READY
+
+            <div className="nse-ticket-stub-id">
+              <div className="nse-ticket-accent-bar-row">
+                <span className="nse-ticket-accent-bar" />
+                <span className="nse-ticket-micro-tag-light">NSE</span>
+              </div>
+              <div className="mono nse-ticket-stub-serial">{ticket.ticket_code}</div>
             </div>
-          )}
-          <div className="mono" style={{ fontSize: 14, fontWeight: 800, letterSpacing: "0.08em" }}>
-            {ticket.ticket_code}
           </div>
-          <div style={{ fontSize: 11, color: "var(--nse-slate)" }}>
-            Scan at Express Entry Gate
+
+          <div className="nse-ticket-stub-bottom">
+            <div className="nse-ticket-barcode" aria-hidden="true">
+              {barcodeBars.map((w, idx) => (
+                <span
+                  key={idx}
+                  className="nse-ticket-bar"
+                  style={{ height: w === 1 ? 1 : w === 2 ? 2 : w === 3 ? 3 : 4 }}
+                />
+              ))}
+            </div>
+
+            <div className="nse-ticket-vertical-meta mono">
+              <span>{shortDate}</span>
+              <span>{ticket.tier_name || "General Pass"}</span>
+              <span>{ticket.doors_open ? `Doors ${ticket.doors_open}` : readableDate}</span>
+            </div>
           </div>
+        </div>
+      </div>
+
+      {/* Clean Action Bar Below Ticket (hidden when printing) */}
+      <div className="nse-ticket-actions no-print">
+        <span style={{ fontSize: 12, color: "var(--nse-slate)", fontWeight: 600 }}>
+          Express Gate Pass · {readableDate}
+          {ticket.order_reference ? ` · Ref ${ticket.order_reference}` : ""}
+        </span>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" className="btn btn-outline btn-sm" onClick={copyCode}>
+            Copy Code
+          </button>
+          <button type="button" className="btn btn-black btn-sm" onClick={() => window.print()}>
+            Print / Save PDF
+          </button>
         </div>
       </div>
     </div>

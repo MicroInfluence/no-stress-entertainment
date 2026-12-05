@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import type { PortalKind } from "@/lib/subdomains";
 
 export interface ClientUser {
   id: number;
@@ -22,6 +23,8 @@ interface ToastItem {
 }
 
 interface AuthContextValue {
+  portal: PortalKind;
+  host: string;
   user: ClientUser | null;
   loading: boolean;
   refreshUser: () => Promise<void>;
@@ -36,7 +39,15 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
+export function AuthProvider({
+  children,
+  initialPortal = "public",
+  initialHost = "localhost:3000",
+}: {
+  children: React.ReactNode;
+  initialPortal?: PortalKind;
+  initialHost?: string;
+}) {
   const [user, setUser] = useState<ClientUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -72,7 +83,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
-    pushToast("Signed out safely. See you at the next show!");
+    pushToast("Signed out safely.");
   }, [pushToast]);
 
   const demoLogin = useCallback(
@@ -82,11 +93,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password: "nostress123" }),
       });
+      const data = await res.json();
       if (!res.ok) {
-        pushToast("Could not sign in with demo account.", "error");
+        pushToast(data.error || "Could not sign in with demo account.", "error");
         return false;
       }
-      const data = await res.json();
       setUser(data.user);
       setAuthModalOpen(false);
       pushToast(`Signed in as ${data.user.name} (${data.user.role.toUpperCase()})`);
@@ -105,6 +116,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return (
     <AuthContext.Provider
       value={{
+        portal: initialPortal,
+        host: initialHost,
         user,
         loading,
         refreshUser,

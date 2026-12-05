@@ -3,17 +3,6 @@
 import React, { useState, useEffect, use } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
-  Calendar,
-  Clock,
-  MapPin,
-  CheckCircle2,
-  Heart,
-  Share2,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
-import {
   calculateServiceFee,
   formatEventDate,
   formatEventTime,
@@ -24,6 +13,7 @@ import {
   InitializedCheckout,
   PaystackCheckoutModal,
 } from "@/components/PaystackCheckoutModal";
+import { EventCard, EventCardItem } from "@/components/EventCard";
 
 interface TierItem {
   id: number;
@@ -66,6 +56,7 @@ export default function EventDetailPage({
   const { user, openAuthModal, pushToast } = useAuth();
 
   const [event, setEvent] = useState<EventDetail | null>(null);
+  const [relatedEvents, setRelatedEvents] = useState<EventCardItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTierId, setSelectedTierId] = useState<number | null>(null);
   const [quantity, setQuantity] = useState(1);
@@ -87,13 +78,24 @@ export default function EventDetailPage({
     async function load() {
       setLoading(true);
       try {
-        const res = await fetch(`/api/events/${slug}`, { cache: "no-store" });
-        if (res.ok) {
-          const data = await res.json();
+        const [detailRes, listRes] = await Promise.all([
+          fetch(`/api/events/${slug}`, { cache: "no-store" }),
+          fetch("/api/events", { cache: "no-store" }),
+        ]);
+
+        if (detailRes.ok) {
+          const data = await detailRes.json();
           setEvent(data.event);
           if (data.event?.tiers?.length > 0) {
             setSelectedTierId(data.event.tiers[0].id);
           }
+        }
+        if (listRes.ok) {
+          const listData = await listRes.json();
+          const others = (listData.events || [])
+            .filter((item: EventCardItem) => item.slug !== slug)
+            .slice(0, 3);
+          setRelatedEvents(others);
         }
       } finally {
         setLoading(false);
@@ -104,7 +106,7 @@ export default function EventDetailPage({
 
   async function handleToggleSave() {
     if (!event) return;
-    if (!user) {
+    if (!user || user.role !== "user") {
       openAuthModal("login");
       return;
     }
@@ -112,14 +114,14 @@ export default function EventDetailPage({
     if (res.ok) {
       const data = await res.json();
       setEvent({ ...event, saved: data.saved });
-      pushToast(data.saved ? "Saved to your wishlist!" : "Removed from wishlist.");
+      pushToast(data.saved ? "Saved to your wishlist." : "Removed from wishlist.");
     }
   }
 
   function handleShare() {
     if (typeof window !== "undefined") {
       navigator.clipboard?.writeText(window.location.href);
-      pushToast("Event link copied to clipboard!");
+      pushToast("Event link copied to clipboard.");
     }
   }
 
@@ -154,7 +156,7 @@ export default function EventDetailPage({
 
       setCheckoutData(data as InitializedCheckout);
     } catch {
-      pushToast("Network error starting Paystack checkout.", "error");
+      pushToast("Network error starting checkout.", "error");
     } finally {
       setInitializing(false);
     }
@@ -178,7 +180,7 @@ export default function EventDetailPage({
           <p style={{ color: "var(--nse-slate)", marginBottom: 20 }}>
             This experience may have wrapped up or moved.
           </p>
-          <Link href="/" className="btn btn-primary">
+          <Link href="/discover" className="btn btn-primary">
             Explore Live Events
           </Link>
         </div>
@@ -188,146 +190,175 @@ export default function EventDetailPage({
 
   const activeTier =
     event.tiers.find((t) => t.id === selectedTierId) || event.tiers[0];
+  const minPrice =
+    event.tiers.length > 0
+      ? Math.min(...event.tiers.map((t) => t.price_ngn))
+      : 0;
   const subtotal = (activeTier?.price_ngn || 0) * quantity;
   const serviceFee = calculateServiceFee(subtotal);
   const total = subtotal + serviceFee;
 
   return (
     <main>
-      <section className="detail-hero">
+      {/* Eventbux-Inspired Rounded Full-Bleed Hero Card with Floating Date & Time Card */}
+      <section className="detail-hero-wrap">
         <div className="container">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-            <Link href="/" className="btn btn-outline-dark btn-sm">
-              <ArrowLeft size={14} /> Back to Events
-            </Link>
-            <div style={{ display: "flex", gap: 8 }}>
-              <button type="button" onClick={handleToggleSave} className="btn btn-outline-dark btn-sm">
-                <Heart size={14} fill={event.saved ? "currentColor" : "none"} />
-                {event.saved ? "Saved" : "Save"}
-              </button>
-              <button type="button" onClick={handleShare} className="btn btn-outline-dark btn-sm">
-                <Share2 size={14} /> Share
-              </button>
-            </div>
-          </div>
-
-          <div style={{ marginTop: 22 }}>
-            <span className="badge badge-blue" style={{ marginBottom: 12 }}>
-              {event.vibe} · {event.city}
-            </span>
-            <h1 style={{ fontSize: "clamp(32px, 4.5vw, 50px)", color: "#fff" }}>{event.title}</h1>
-            <p style={{ fontSize: 16, color: "#c2cde2", marginTop: 10, maxWidth: 720 }}>
-              {event.tagline}
-            </p>
-
+          <div className="detail-hero-card">
             <div
-              style={{
-                marginTop: 20,
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 22,
-                fontSize: 14,
-                color: "#dce6f7",
-              }}
-            >
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                <Calendar size={16} color="#6ba4ff" />
-                {formatEventDate(event.event_date)} · {formatEventTime(event.event_date)}
+              className="detail-hero-card-bg"
+              style={{ backgroundImage: `url('${event.cover_image}')` }}
+            />
+            <div className="detail-hero-card-scrim" />
+
+            <div style={{ position: "relative", zIndex: 2, marginBottom: 24, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+              <Link href="/discover" className="btn btn-outline-dark btn-sm">
+                Back to Discover
+              </Link>
+              <span className="badge badge-blue">
+                {event.vibe} · {event.city}
               </span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                <Clock size={16} color="#6ba4ff" />
-                Doors Open: {event.doors_open}
-              </span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
-                <MapPin size={16} color="#6ba4ff" />
-                {event.venue}, {event.city}
-              </span>
+            </div>
+
+            <div className="detail-hero-card-inner">
+              <div>
+                <h1 style={{ fontSize: "clamp(30px, 4.2vw, 46px)", color: "#fff" }}>
+                  {event.title}
+                </h1>
+                <p style={{ fontSize: 14, color: "#9ec0ff", fontWeight: 600, marginTop: 8 }}>
+                  By {event.organization_name || event.organizer_name}
+                </p>
+                <p style={{ fontSize: 15, color: "#d5e0f5", marginTop: 12, maxWidth: 620, lineHeight: 1.65 }}>
+                  {event.tagline}
+                </p>
+                <div style={{ marginTop: 18, fontSize: 13, color: "#dce6f7", fontWeight: 600 }}>
+                  {event.venue} — {event.address || `${event.venue}, ${event.city}`}
+                </div>
+              </div>
+
+              <div className="detail-quick-card">
+                <div style={{ fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--nse-blue)" }}>
+                  Date &amp; Time
+                </div>
+                <div style={{ fontWeight: 800, fontSize: 16, marginTop: 4 }}>
+                  {formatEventDate(event.event_date)}
+                </div>
+                <div style={{ fontSize: 13, color: "var(--nse-slate)", marginTop: 2 }}>
+                  Starts {formatEventTime(event.event_date)} · Doors {event.doors_open}
+                </div>
+
+                <div
+                  style={{
+                    marginTop: 14,
+                    paddingTop: 14,
+                    borderTop: "1px solid var(--nse-border-light)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "baseline",
+                    marginBottom: 14,
+                  }}
+                >
+                  <span style={{ fontSize: 12, color: "var(--nse-slate)", fontWeight: 600 }}>
+                    Passes From
+                  </span>
+                  <span className="mono" style={{ fontSize: 20, fontWeight: 800, color: "var(--nse-ink)" }}>
+                    {formatNaira(minPrice)}
+                  </span>
+                </div>
+
+                <a href="#ticket-checkout" className="btn btn-primary btn-full">
+                  Book Now
+                </a>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
+                  <button type="button" onClick={handleToggleSave} className="btn btn-outline btn-sm">
+                    {event.saved ? "Saved" : "Save"}
+                  </button>
+                  <button type="button" onClick={handleShare} className="btn btn-outline btn-sm">
+                    Share Link
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 32 }}>
+      <section className="section" style={{ paddingTop: 28 }}>
         <div className="container detail-layout">
-          {/* Left Column: Visual & Story */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-            <div className="detail-banner">
-              <img src={event.cover_image} alt={event.title} />
-            </div>
-
-            <div className="panel">
-              <h2 style={{ fontSize: 22, marginBottom: 12 }}>About This Experience</h2>
-              <p style={{ fontSize: 15, color: "var(--nse-slate)", lineHeight: 1.75 }}>
+          {/* Left Column: Description, Highlights, Venue & Tags */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+            <div className="panel" data-reveal="">
+              <h2 style={{ fontSize: 22, marginBottom: 12 }}>Description</h2>
+              <p style={{ fontSize: 15, color: "var(--nse-slate)", lineHeight: 1.78 }}>
                 {event.description}
               </p>
 
               {event.highlights.length > 0 && (
                 <div style={{ marginTop: 24 }}>
-                  <h3 style={{ fontSize: 16, marginBottom: 12 }}>What&apos;s Included in the Vibe</h3>
+                  <h3 style={{ fontSize: 16, marginBottom: 12 }}>What&apos;s Included</h3>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
                     {event.highlights.map((h, i) => (
                       <div
                         key={i}
                         style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 8,
-                          padding: "10px 12px",
+                          padding: "11px 14px",
                           borderRadius: 10,
                           background: "var(--nse-alabaster)",
+                          border: "1px solid var(--nse-border-light)",
                           fontSize: 13,
                           fontWeight: 600,
                         }}
                       >
-                        <Sparkles size={15} color="var(--nse-blue)" />
-                        <span>{h}</span>
+                        {h}
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              <div
-                style={{
-                  marginTop: 24,
-                  paddingTop: 18,
-                  borderTop: "1px solid var(--nse-border-light)",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: 10,
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: 11, textTransform: "uppercase", color: "var(--nse-slate-light)", fontWeight: 700 }}>
-                    Hosted By
-                  </div>
-                  <div style={{ fontWeight: 800, fontSize: 15, marginTop: 2 }}>
-                    {event.organization_name || event.organizer_name}
-                  </div>
+              <div style={{ marginTop: 24, paddingTop: 18, borderTop: "1px solid var(--nse-border-light)" }}>
+                <h3 style={{ fontSize: 15, marginBottom: 10 }}>Tags</h3>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  <Link href={`/discover?vibe=${encodeURIComponent(event.vibe)}`} className="badge badge-blue">
+                    {event.vibe}
+                  </Link>
+                  <Link href={`/discover?city=${encodeURIComponent(event.city)}`} className="badge badge-blue">
+                    {event.city} Events
+                  </Link>
+                  <span className="badge badge-black">Instant QR Entry</span>
+                  <span className="badge badge-success">Verified Event</span>
                 </div>
-                {event.organizer_verified === 1 && (
-                  <span className="badge badge-success">
-                    <CheckCircle2 size={13} /> Verified No Stress Partner
-                  </span>
-                )}
               </div>
             </div>
 
-            <div className="panel">
-              <h3 style={{ fontSize: 18, marginBottom: 6 }}>Venue &amp; Arrival</h3>
-              <p style={{ fontSize: 14, color: "var(--nse-slate)" }}>
-                <strong>{event.venue}</strong> — {event.address || `${event.venue}, ${event.city}`}
+            <div className="panel" data-reveal="" data-reveal-delay="1">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+                <div>
+                  <div style={{ fontSize: 11, textTransform: "uppercase", color: "var(--nse-slate-light)", fontWeight: 700 }}>
+                    Venue &amp; Organizer
+                  </div>
+                  <h3 style={{ fontSize: 19, marginTop: 2 }}>{event.venue}</h3>
+                </div>
+                {event.organizer_verified === 1 && (
+                  <span className="badge badge-success">Verified No Stress Partner</span>
+                )}
+              </div>
+              <p style={{ fontSize: 14, color: "var(--nse-slate)", lineHeight: 1.65 }}>
+                {event.address || `${event.venue}, ${event.city}`} · Hosted by{" "}
+                <strong>{event.organization_name || event.organizer_name}</strong>.
               </p>
-              <p style={{ fontSize: 13, color: "var(--nse-slate-light)", marginTop: 6 }}>
-                Have your QR code open on your phone screen (or printed) when approaching the No Stress Express Lane.
+              <p style={{ fontSize: 13, color: "var(--nse-slate-light)", marginTop: 10 }}>
+                Have your QR pass open on your phone (or printed) at the No Stress Express Lane. Need VIP table support?{" "}
+                <Link href="/about#contact" style={{ color: "var(--nse-blue)", fontWeight: 700 }}>
+                  Contact Concierge
+                </Link>
+                .
               </p>
             </div>
           </div>
 
           {/* Right Column: Sticky Paystack Ticket Selector */}
-          <aside className="checkout-card">
+          <aside className="checkout-card" id="ticket-checkout">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
               <h2 style={{ fontSize: 21 }}>Select Your Pass</h2>
               <span className="badge badge-blue">Instant QR</span>
@@ -367,7 +398,7 @@ export default function EventDetailPage({
                             fontWeight: 600,
                           }}
                         >
-                          ✓ {p}
+                          {p}
                         </span>
                       ))}
                       <span
@@ -455,7 +486,6 @@ export default function EventDetailPage({
                 />
               </div>
 
-              {/* Price Summary */}
               <div
                 style={{
                   background: "var(--nse-alabaster)",
@@ -503,28 +533,49 @@ export default function EventDetailPage({
                 id="checkout-paystack-submit-btn"
               >
                 {initializing
-                  ? "Connecting to Paystack..."
-                  : `Pay ${formatNaira(total)} with Paystack`}
+                  ? "Preparing Checkout..."
+                  : `Pay ${formatNaira(total)}`}
               </button>
 
               <div
                 style={{
                   marginTop: 12,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
+                  textAlign: "center",
                   fontSize: 12,
                   color: "var(--nse-slate)",
                 }}
               >
-                <ShieldCheck size={14} color="var(--nse-blue)" />
-                <span>Automated by Paystack · Instant QR Ticket</span>
+                Secure Checkout · Instant QR Ticket
               </div>
             </form>
           </aside>
         </div>
       </section>
+
+      {/* Other Events You May Like */}
+      {relatedEvents.length > 0 && (
+        <section className="section section-white">
+          <div className="container">
+            <div className="section-header" data-reveal="">
+              <div>
+                <h2 className="section-title" style={{ fontSize: 24 }}>Other Events You May Like</h2>
+              </div>
+              <Link href="/discover" className="btn btn-outline btn-sm">
+                Browse All
+              </Link>
+            </div>
+            <div className="events-grid">
+              {relatedEvents.map((ev, idx) => (
+                <EventCard
+                  key={ev.id}
+                  event={ev}
+                  revealDelay={((idx % 3) + 1) as 1 | 2 | 3}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <PaystackCheckoutModal
         checkout={checkoutData}

@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from "react";
-import { MessageCircle, X, Send, PhoneCall, ExternalLink } from "lucide-react";
 import { useAuth } from "./AuthContext";
 
 export function WhatsAppConcierge() {
@@ -57,7 +56,7 @@ export function WhatsAppConcierge() {
               <div style={{ fontWeight: 800, fontSize: 15 }}>No Stress Support Desk</div>
             </div>
             <button type="button" className="modal-close" onClick={() => setOpen(false)} aria-label="Close concierge">
-              <X size={15} />
+              Close
             </button>
           </div>
           <div style={{ padding: 16 }}>
@@ -68,9 +67,7 @@ export function WhatsAppConcierge() {
               className="btn btn-primary btn-full btn-sm"
               style={{ marginBottom: 12 }}
             >
-              <PhoneCall size={14} />
               Open WhatsApp Chat
-              <ExternalLink size={13} />
             </a>
             <div style={{ fontSize: 12, color: "var(--nse-slate)", marginBottom: 10 }}>
               Or send a direct note straight to our Admin Inbox:
@@ -107,7 +104,6 @@ export function WhatsAppConcierge() {
                 required
               />
               <button type="submit" disabled={sending} className="btn btn-black btn-full btn-sm">
-                <Send size={13} />
                 {sending ? "Sending..." : "Send to Concierge"}
               </button>
             </form>
@@ -121,7 +117,6 @@ export function WhatsAppConcierge() {
         id="concierge-fab-btn"
         onClick={() => setOpen((prev) => !prev)}
       >
-        <MessageCircle size={18} />
         <span>Concierge &amp; WhatsApp</span>
       </button>
     </div>

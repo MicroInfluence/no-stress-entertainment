@@ -1,17 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  ShieldCheck,
-  CheckCircle2,
-  Webhook,
-  Mail,
-  MessageSquare,
-  Star,
-  Send,
-  Zap,
-} from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
+import { getPortalDisplayDomain } from "@/lib/subdomains";
 import {
   EVENT_VIBES,
   formatDateTimeShort,
@@ -102,7 +93,13 @@ interface AdminOverviewData {
 }
 
 export default function AdminPage() {
-  const { user, loading: authLoading, demoLogin, pushToast } = useAuth();
+  const { host, user, loading: authLoading, demoLogin, refreshUser, pushToast } = useAuth();
+
+  // Dedicated Admin Login State
+  const [adminEmail, setAdminEmail] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
+  const [adminBusy, setAdminBusy] = useState(false);
+  const [adminError, setAdminError] = useState("");
 
   const [tab, setTab] = useState<"moderation" | "paystack" | "newsletter" | "inbox">("moderation");
   const [data, setData] = useState<AdminOverviewData | null>(null);
@@ -110,10 +107,10 @@ export default function AdminPage() {
 
   // Newsletter Broadcast Composer
   const [subject, setSubject] = useState("Weekend Vibe Drop: Blue Wave VIP Passes Selling Fast!");
-  const [previewText, setPreviewText] = useState("Lock in your express QR pass via Paystack in seconds.");
+  const [previewText, setPreviewText] = useState("Lock in your express QR pass in seconds.");
   const [targetVibe, setTargetVibe] = useState("All Vibes");
   const [bodyHtml, setBodyHtml] = useState(
-    "Lagos & Abuja, your weekend lineup is officially live on No Stress Entertainment. Tap through to book your pass with instant Paystack confirmation and zero gate queues."
+    "Lagos, your weekend lineup is officially live on No Stress Entertainment. Tap through to book your pass with instant confirmation and zero gate queues."
   );
   const [sendingCampaign, setSendingCampaign] = useState(false);
   const [pingingWebhook, setPingingWebhook] = useState(false);
@@ -222,6 +219,30 @@ export default function AdminPage() {
     }
   }
 
+  async function handleAdminLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setAdminBusy(true);
+    setAdminError("");
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: adminEmail, password: adminPassword }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        setAdminError(out.error || "Admin authentication failed.");
+        return;
+      }
+      await refreshUser();
+      pushToast(`Signed in to Admin Command Center as ${out.user.name}`);
+    } catch {
+      setAdminError("Network error. Please try again.");
+    } finally {
+      setAdminBusy(false);
+    }
+  }
+
   if (authLoading) {
     return (
       <main className="container" style={{ padding: "64px 20px" }}>
@@ -233,36 +254,101 @@ export default function AdminPage() {
   }
 
   if (!isAdmin) {
+    const adminDomain = getPortalDisplayDomain("admin", host);
     return (
       <main>
         <section className="portal-header">
           <div className="container">
-            <div className="eyebrow">No Stress Entertainment HQ</div>
+            <div className="eyebrow">Dedicated Subdomain · {adminDomain}</div>
             <h1 style={{ fontSize: "clamp(28px, 4vw, 42px)", color: "#fff" }}>
-              Admin Command Center
+              No Stress Admin Command Center
             </h1>
             <p style={{ color: "var(--nse-muted-dark)", marginTop: 8, maxWidth: 600 }}>
-              Platform-wide oversight for event moderation, organizer verification, Paystack webhook automation, newsletter broadcasts, and customer support.
+              Restricted governance console for event moderation, organizer verification, payment webhook audits, newsletter broadcasts, and concierge inbox management.
             </p>
           </div>
         </section>
 
         <section className="section">
           <div className="container">
-            <div className="panel" style={{ maxWidth: 560, margin: "0 auto", textAlign: "center", padding: 40 }}>
-              <ShieldCheck size={40} color="var(--nse-blue)" style={{ marginBottom: 12 }} />
-              <h2 style={{ fontSize: 24, marginBottom: 8 }}>Admin Credentials Required</h2>
-              <p style={{ fontSize: 14, color: "var(--nse-slate)", marginBottom: 22 }}>
-                Sign in with the No Stress HQ Admin account in one click to inspect live platform operations.
+            <div className="panel" style={{ maxWidth: 480, margin: "0 auto", padding: 34 }}>
+              <h2 style={{ fontSize: 22, marginBottom: 6 }}>Administrator Sign In</h2>
+              <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 18 }}>
+                Authorized No Stress Entertainment HQ personnel only.
               </p>
-              <button
-                type="button"
-                onClick={() => demoLogin("admin@nostress.ng")}
-                className="btn btn-primary btn-lg"
-                id="admin-gate-demo-btn"
+
+              {adminError && (
+                <div
+                  style={{
+                    background: "var(--nse-danger-bg)",
+                    color: "var(--nse-danger)",
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    marginBottom: 14,
+                  }}
+                >
+                  {adminError}
+                </div>
+              )}
+
+              <form onSubmit={handleAdminLogin}>
+                <div className="form-group">
+                  <label className="form-label">HQ Admin Email</label>
+                  <input
+                    className="input"
+                    type="email"
+                    required
+                    value={adminEmail}
+                    onChange={(e) => setAdminEmail(e.target.value)}
+                    placeholder="admin@nostress.ng"
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Password</label>
+                  <input
+                    className="input"
+                    type="password"
+                    required
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                    placeholder="••••••••"
+                  />
+                </div>
+                <button type="submit" disabled={adminBusy} className="btn btn-primary btn-full btn-lg">
+                  {adminBusy ? "Verifying Credentials..." : "Sign In to Admin Console"}
+                </button>
+              </form>
+
+              <div
+                style={{
+                  marginTop: 20,
+                  paddingTop: 16,
+                  borderTop: "1px solid var(--nse-border-light)",
+                }}
               >
-                <ShieldCheck size={16} /> Sign In as Demo Admin (Chidi)
-              </button>
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.08em",
+                    color: "var(--nse-slate)",
+                    marginBottom: 10,
+                  }}
+                >
+                  Local Demo Admin Account (admin@nostress.ng)
+                </div>
+                <button
+                  type="button"
+                  onClick={() => demoLogin("admin@nostress.ng")}
+                  className="btn btn-outline btn-sm btn-full"
+                  id="admin-gate-demo-btn"
+                >
+                  Sign In as Demo Admin (Chidi Nwosu)
+                </button>
+              </div>
             </div>
           </div>
         </section>
@@ -285,7 +371,7 @@ export default function AdminPage() {
           </div>
 
           <span className="badge badge-blue" style={{ padding: "8px 14px", fontSize: 12 }}>
-            Paystack Mode: {data?.paystackLiveMode ? "Live API Keys Active" : "Interactive Sandbox Automation"}
+            Gateway Mode: {data?.paystackLiveMode ? "Live API Keys Active" : "Sandbox Mode"}
           </span>
         </div>
       </section>
@@ -335,28 +421,28 @@ export default function AdminPage() {
               className={`tab-btn ${tab === "moderation" ? "active" : ""}`}
               onClick={() => setTab("moderation")}
             >
-              <ShieldCheck size={15} /> Events &amp; Organizers
+              Events &amp; Organizers
             </button>
             <button
               type="button"
               className={`tab-btn ${tab === "paystack" ? "active" : ""}`}
               onClick={() => setTab("paystack")}
             >
-              <Webhook size={15} /> Paystack Orders &amp; Webhooks
+              Orders &amp; Webhooks
             </button>
             <button
               type="button"
               className={`tab-btn ${tab === "newsletter" ? "active" : ""}`}
               onClick={() => setTab("newsletter")}
             >
-              <Mail size={15} /> Newsletter Studio
+              Newsletter Studio
             </button>
             <button
               type="button"
               className={`tab-btn ${tab === "inbox" ? "active" : ""}`}
               onClick={() => setTab("inbox")}
             >
-              <MessageSquare size={15} /> Contact Inbox ({data?.kpis.unreadMessages || 0})
+              Contact Inbox ({data?.kpis.unreadMessages || 0})
             </button>
           </div>
 
@@ -426,7 +512,6 @@ export default function AdminPage() {
                                     ev.featured === 1 ? "btn-primary" : "btn-outline"
                                   }`}
                                 >
-                                  <Star size={13} fill={ev.featured === 1 ? "currentColor" : "none"} />
                                   {ev.featured === 1 ? "Featured" : "Feature"}
                                 </button>
                               </td>
@@ -468,7 +553,7 @@ export default function AdminPage() {
                           <tr>
                             <th>Brand / Promoter</th>
                             <th>Contact</th>
-                            <th>Paystack Subaccount</th>
+                            <th>Settlement Subaccount</th>
                             <th>Events</th>
                             <th>Verification</th>
                           </tr>
@@ -494,7 +579,6 @@ export default function AdminPage() {
                                     org.verified === 1 ? "btn-primary" : "btn-outline"
                                   }`}
                                 >
-                                  <CheckCircle2 size={13} />
                                   {org.verified === 1 ? "Verified" : "Verify Now"}
                                 </button>
                               </td>
@@ -519,7 +603,6 @@ export default function AdminPage() {
                         onClick={handleTestWebhookPing}
                         className="btn btn-primary btn-sm"
                       >
-                        <Zap size={14} />
                         {pingingWebhook ? "Pinging..." : "Test Signed Webhook"}
                       </button>
                     </div>
@@ -555,7 +638,7 @@ export default function AdminPage() {
                   </div>
 
                   <div className="panel">
-                    <h2 style={{ fontSize: 20, marginBottom: 14 }}>Recent Paystack Transactions</h2>
+                    <h2 style={{ fontSize: 20, marginBottom: 14 }}>Recent Transactions</h2>
                     <div className="table-wrap">
                       <table className="data-table">
                         <thead>
@@ -654,7 +737,6 @@ export default function AdminPage() {
                         />
                       </div>
                       <button type="submit" disabled={sendingCampaign} className="btn btn-primary">
-                        <Send size={15} />
                         {sendingCampaign ? "Dispatching..." : "Dispatch Newsletter Campaign"}
                       </button>
                     </form>

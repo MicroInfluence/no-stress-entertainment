@@ -3,7 +3,6 @@
 import React, { useEffect, useState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { CheckCircle2, Ticket, Compass, AlertCircle } from "lucide-react";
 import { TicketItemData, TicketStubCard } from "@/components/TicketStubCard";
 import { formatNaira } from "@/lib/format";
 
@@ -42,7 +41,7 @@ function VerifyContent() {
 
   useEffect(() => {
     if (!reference) {
-      setError("Missing Paystack payment reference.");
+      setError("Missing payment reference.");
       setLoading(false);
       return;
     }
@@ -75,7 +74,7 @@ function VerifyContent() {
     return (
       <main className="container" style={{ padding: "68px 20px" }}>
         <div className="panel" style={{ textAlign: "center", padding: 56 }}>
-          <h1 style={{ fontSize: 26, marginBottom: 8 }}>Confirming Paystack Payment...</h1>
+          <h1 style={{ fontSize: 26, marginBottom: 8 }}>Confirming Your Payment...</h1>
           <p style={{ color: "var(--nse-slate)" }}>
             Minting your serialized No Stress QR pass(es) for reference{" "}
             <span className="mono">{reference}</span>.
@@ -89,10 +88,9 @@ function VerifyContent() {
     return (
       <main className="container" style={{ padding: "68px 20px" }}>
         <div className="panel" style={{ textAlign: "center", padding: 56 }}>
-          <AlertCircle size={40} color="var(--nse-danger)" style={{ marginBottom: 12 }} />
           <h1 style={{ fontSize: 26, marginBottom: 8 }}>Verification Issue</h1>
           <p style={{ color: "var(--nse-slate)", marginBottom: 20 }}>{error}</p>
-          <Link href="/" className="btn btn-primary">
+          <Link href="/discover" className="btn btn-primary">
             Return to Events
           </Link>
         </div>
@@ -105,7 +103,7 @@ function VerifyContent() {
       <section className="portal-header">
         <div className="container">
           <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }} className="badge badge-success">
-            <CheckCircle2 size={14} /> Paystack Payment Verified
+            Payment Verified
           </div>
           <h1 style={{ fontSize: "clamp(28px, 4vw, 42px)", color: "#fff", marginTop: 12 }}>
             You&apos;re Going to {result.event.title}!
@@ -120,10 +118,10 @@ function VerifyContent() {
 
           <div className="no-print" style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 20 }}>
             <Link href="/account" className="btn btn-primary">
-              <Ticket size={16} /> Open My Ticket Wallet
+              Open My Ticket Wallet
             </Link>
-            <Link href="/" className="btn btn-outline-dark">
-              <Compass size={16} /> Discover More Nights
+            <Link href="/discover" className="btn btn-outline-dark">
+              Discover More Nights
             </Link>
           </div>
         </div>
@@ -158,7 +156,7 @@ function VerifyContent() {
 
 export default function CheckoutVerifyPage() {
   return (
-    <Suspense fallback={<div className="container" style={{ padding: 60 }}>Verifying Paystack reference...</div>}>
+    <Suspense fallback={<div className="container" style={{ padding: 60 }}>Verifying order reference...</div>}>
       <VerifyContent />
     </Suspense>
   );

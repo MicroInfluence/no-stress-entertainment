@@ -2,15 +2,6 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import {
-  Ticket,
-  Receipt,
-  Heart,
-  UserCog,
-  Sparkles,
-  LogIn,
-  MapPin,
-} from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
 import { TicketItemData, TicketStubCard } from "@/components/TicketStubCard";
 import {
@@ -55,14 +46,23 @@ export default function AccountPage() {
   const [savedEvents, setSavedEvents] = useState<SavedEventItem[]>([]);
   const [loading, setLoading] = useState(false);
 
+  // Guest ticket lookup state (when logged out)
+  const [lookupEmail, setLookupEmail] = useState("");
+  const [lookupRef, setLookupRef] = useState("");
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupError, setLookupError] = useState("");
+  const [guestTickets, setGuestTickets] = useState<TicketItemData[]>([]);
+
   // Profile form
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [orgName, setOrgName] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
+  const attendeeUser = user?.role === "user" ? user : null;
+
   const loadSummary = useCallback(async () => {
-    if (!user) return;
+    if (!attendeeUser) return;
     setLoading(true);
     try {
       const res = await fetch("/api/account/summary", { cache: "no-store" });
@@ -75,16 +75,41 @@ export default function AccountPage() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [attendeeUser]);
 
   useEffect(() => {
-    if (user) {
-      setName(user.name);
-      setPhone(user.phone || "");
-      setOrgName(user.organization_name || "");
+    if (attendeeUser) {
+      setName(attendeeUser.name);
+      setPhone(attendeeUser.phone || "");
+      setOrgName(attendeeUser.organization_name || "");
       loadSummary();
     }
-  }, [user, loadSummary]);
+  }, [attendeeUser, loadSummary]);
+
+  async function handleGuestLookup(e: React.FormEvent) {
+    e.preventDefault();
+    setLookupBusy(true);
+    setLookupError("");
+    setGuestTickets([]);
+    try {
+      const res = await fetch("/api/tickets/lookup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: lookupEmail, reference: lookupRef }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLookupError(data.error || "Could not find matching tickets.");
+        return;
+      }
+      setGuestTickets(data.tickets || []);
+      pushToast(`Found ${data.tickets?.length || 0} ticket(s).`);
+    } catch {
+      setLookupError("Network error looking up order.");
+    } finally {
+      setLookupBusy(false);
+    }
+  }
 
   async function handleUnsave(slug: string) {
     const res = await fetch(`/api/events/${slug}/save`, { method: "POST" });
@@ -105,7 +130,7 @@ export default function AccountPage() {
       });
       if (res.ok) {
         await refreshUser();
-        pushToast("Profile updated!");
+        pushToast("Profile updated.");
       }
     } finally {
       setSavingProfile(false);
@@ -122,46 +147,127 @@ export default function AccountPage() {
     );
   }
 
-  if (!user) {
+  if (!attendeeUser) {
     return (
       <main>
         <section className="portal-header">
           <div className="container">
-            <div className="eyebrow">User Account &amp; QR Pass Wallet</div>
+            <div className="eyebrow">My Tickets &amp; QR Pass Wallet</div>
             <h1 style={{ fontSize: "clamp(28px, 4vw, 40px)", color: "#fff" }}>
               Your Tickets, Receipts &amp; Saved Nights
             </h1>
-            <p style={{ color: "var(--nse-muted-dark)", marginTop: 8, maxWidth: 580 }}>
-              Sign in or try our instant demo Visitor account to view scannable QR tickets, Paystack payment receipts, and wishlisted events.
+            <p style={{ color: "var(--nse-muted-dark)", marginTop: 8, maxWidth: 600 }}>
+              Sign in or create an account to view all scannable QR tickets, order receipts, and saved events—or pull a guest order instantly below.
             </p>
           </div>
         </section>
 
         <section className="section">
           <div className="container">
-            <div className="panel" style={{ maxWidth: 560, margin: "0 auto", textAlign: "center", padding: 38 }}>
-              <Ticket size={38} color="var(--nse-blue)" style={{ marginBottom: 12 }} />
-              <h2 style={{ fontSize: 24, marginBottom: 8 }}>Sign In to View Your Wallet</h2>
-              <p style={{ fontSize: 14, color: "var(--nse-slate)", marginBottom: 22 }}>
-                Every ticket purchased with your email automatically syncs into your wallet.
-              </p>
-              <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  onClick={() => openAuthModal("login")}
-                  className="btn btn-primary"
-                >
-                  <LogIn size={16} /> Sign In / Register
-                </button>
-                <button
-                  type="button"
-                  onClick={() => demoLogin("ada@nostress.ng")}
-                  className="btn btn-black"
-                >
-                  <Sparkles size={16} /> Try Demo Visitor (Adaeze)
-                </button>
+            <div className="split-grid">
+              <div className="panel" style={{ padding: 34, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 20 }}>
+                <div>
+                  <span className="badge badge-blue" style={{ marginBottom: 12 }}>
+                    Member Wallet
+                  </span>
+                  <h2 style={{ fontSize: 24, marginBottom: 8 }}>Sign In or Create an Account</h2>
+                  <p style={{ fontSize: 14, color: "var(--nse-slate)", lineHeight: 1.65 }}>
+                    Every ticket purchased with your email syncs automatically into your wallet. Save events, track order receipts, and flash your QR code at the gate.
+                  </p>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal("login")}
+                      className="btn btn-primary"
+                      style={{ flex: 1 }}
+                    >
+                      Sign In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openAuthModal("register")}
+                      className="btn btn-black"
+                      style={{ flex: 1 }}
+                    >
+                      Create Account
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => demoLogin("ada@nostress.ng")}
+                    className="btn btn-outline btn-sm btn-full"
+                  >
+                    Try Demo Visitor Account (Adaeze)
+                  </button>
+                </div>
+              </div>
+
+              <div className="panel" style={{ padding: 34 }}>
+                <span className="badge badge-black" style={{ marginBottom: 12 }}>
+                  Guest Order Lookup
+                </span>
+                <h2 style={{ fontSize: 22, marginBottom: 6 }}>Checked Out Without an Account?</h2>
+                <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 18 }}>
+                  Enter the email and order reference from your receipt (e.g. <code className="mono">NSE-PS-DEMO-905C</code>) to retrieve your QR pass.
+                </p>
+
+                {lookupError && (
+                  <div
+                    style={{
+                      background: "var(--nse-danger-bg)",
+                      color: "var(--nse-danger)",
+                      padding: "10px 12px",
+                      borderRadius: 10,
+                      fontSize: 13,
+                      fontWeight: 600,
+                      marginBottom: 14,
+                    }}
+                  >
+                    {lookupError}
+                  </div>
+                )}
+
+                <form onSubmit={handleGuestLookup}>
+                  <div className="form-group">
+                    <label className="form-label">Checkout Email</label>
+                    <input
+                      className="input"
+                      type="email"
+                      required
+                      value={lookupEmail}
+                      onChange={(e) => setLookupEmail(e.target.value)}
+                      placeholder="femi.adeyemi@gmail.com"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Order Reference</label>
+                    <input
+                      className="input mono"
+                      required
+                      style={{ textTransform: "uppercase" }}
+                      value={lookupRef}
+                      onChange={(e) => setLookupRef(e.target.value)}
+                      placeholder="NSE-PS-DEMO-905C"
+                    />
+                  </div>
+                  <button type="submit" disabled={lookupBusy} className="btn btn-primary btn-full">
+                    {lookupBusy ? "Searching Order..." : "Retrieve Guest QR Ticket"}
+                  </button>
+                </form>
               </div>
             </div>
+
+            {guestTickets.length > 0 && (
+              <div style={{ marginTop: 28, display: "flex", flexDirection: "column", gap: 20 }}>
+                <h2 style={{ fontSize: 22 }}>Retrieved Guest Ticket{guestTickets.length > 1 ? "s" : ""}</h2>
+                {guestTickets.map((t) => (
+                  <TicketStubCard key={t.ticket_code} ticket={t} />
+                ))}
+              </div>
+            )}
           </div>
         </section>
       </main>
@@ -175,14 +281,13 @@ export default function AccountPage() {
           <div>
             <div className="eyebrow">No Stress Member Wallet</div>
             <h1 style={{ fontSize: "clamp(28px, 4vw, 38px)", color: "#fff" }}>
-              Welcome back, {user.name}
+              Welcome back, {attendeeUser.name}
             </h1>
             <p style={{ fontSize: 14, color: "var(--nse-muted-dark)", marginTop: 6 }}>
-              {user.email} {user.phone ? `· ${user.phone}` : ""} · Role:{" "}
-              <strong style={{ color: "#fff", textTransform: "uppercase" }}>{user.role}</strong>
+              {attendeeUser.email} {attendeeUser.phone ? `· ${attendeeUser.phone}` : ""}
             </p>
           </div>
-          <Link href="/" className="btn btn-primary btn-sm">
+          <Link href="/discover" className="btn btn-primary btn-sm">
             Discover More Events
           </Link>
         </div>
@@ -196,28 +301,28 @@ export default function AccountPage() {
               className={`tab-btn ${tab === "tickets" ? "active" : ""}`}
               onClick={() => setTab("tickets")}
             >
-              <Ticket size={15} /> My QR Passes ({tickets.length})
+              My QR Passes ({tickets.length})
             </button>
             <button
               type="button"
               className={`tab-btn ${tab === "orders" ? "active" : ""}`}
               onClick={() => setTab("orders")}
             >
-              <Receipt size={15} /> Paystack Receipts ({orders.length})
+              Order Receipts ({orders.length})
             </button>
             <button
               type="button"
               className={`tab-btn ${tab === "saved" ? "active" : ""}`}
               onClick={() => setTab("saved")}
             >
-              <Heart size={15} /> Saved Wishlist ({savedEvents.length})
+              Saved Wishlist ({savedEvents.length})
             </button>
             <button
               type="button"
               className={`tab-btn ${tab === "profile" ? "active" : ""}`}
               onClick={() => setTab("profile")}
             >
-              <UserCog size={15} /> Account Settings
+              Account Settings
             </button>
           </div>
 
@@ -233,9 +338,9 @@ export default function AccountPage() {
                     <div className="panel" style={{ textAlign: "center", padding: 48 }}>
                       <h3 style={{ fontSize: 20, marginBottom: 8 }}>No active tickets yet</h3>
                       <p style={{ color: "var(--nse-slate)", marginBottom: 18 }}>
-                        Pick an upcoming experience and check out seamlessly with Paystack.
+                        Pick an upcoming experience and check out in seconds.
                       </p>
-                      <Link href="/" className="btn btn-primary">
+                      <Link href="/discover" className="btn btn-primary">
                         Explore Events
                       </Link>
                     </div>
@@ -247,7 +352,7 @@ export default function AccountPage() {
 
               {tab === "orders" && (
                 <div className="panel">
-                  <h2 style={{ fontSize: 20, marginBottom: 16 }}>Paystack Order &amp; Payment History</h2>
+                  <h2 style={{ fontSize: 20, marginBottom: 16 }}>Order &amp; Payment History</h2>
                   {orders.length === 0 ? (
                     <p style={{ color: "var(--nse-slate)" }}>No orders placed yet.</p>
                   ) : (
@@ -255,7 +360,7 @@ export default function AccountPage() {
                       <table className="data-table">
                         <thead>
                           <tr>
-                            <th>Paystack Ref</th>
+                            <th>Order Ref</th>
                             <th>Event</th>
                             <th>Tier &amp; Qty</th>
                             <th>Channel</th>
@@ -309,9 +414,9 @@ export default function AccountPage() {
                     <div className="panel" style={{ textAlign: "center", padding: 48 }}>
                       <h3 style={{ fontSize: 20, marginBottom: 8 }}>No wishlisted events yet</h3>
                       <p style={{ color: "var(--nse-slate)", marginBottom: 16 }}>
-                        Tap the heart icon on any event card to save it for later.
+                        Tap Save on any event card to save it for later.
                       </p>
-                      <Link href="/" className="btn btn-outline">
+                      <Link href="/discover" className="btn btn-outline">
                         Browse Events
                       </Link>
                     </div>
@@ -331,9 +436,7 @@ export default function AccountPage() {
                               <span>{ev.city}</span>
                             </div>
                             <h3 className="event-title">{ev.title}</h3>
-                            <div className="event-venue">
-                              <MapPin size={14} /> {ev.venue}
-                            </div>
+                            <div className="event-venue">{ev.venue}</div>
                             <div className="event-footer">
                               <div className="price-value">{formatNaira(Number(ev.min_price_ngn || 0))}</div>
                               <div style={{ display: "flex", gap: 6 }}>
@@ -372,7 +475,7 @@ export default function AccountPage() {
                     </div>
                     <div className="form-group">
                       <label className="form-label">Email Address</label>
-                      <input className="input" disabled value={user.email} />
+                      <input className="input" disabled value={attendeeUser.email} />
                     </div>
                     <div className="form-group">
                       <label className="form-label">WhatsApp / Phone Number</label>
@@ -383,16 +486,6 @@ export default function AccountPage() {
                         placeholder="+234 809 000 0000"
                       />
                     </div>
-                    {(user.role === "organizer" || user.role === "admin") && (
-                      <div className="form-group">
-                        <label className="form-label">Organization / Brand Name</label>
-                        <input
-                          className="input"
-                          value={orgName}
-                          onChange={(e) => setOrgName(e.target.value)}
-                        />
-                      </div>
-                    )}
                     <button type="submit" disabled={savingProfile} className="btn btn-primary">
                       {savingProfile ? "Saving..." : "Save Changes"}
                     </button>

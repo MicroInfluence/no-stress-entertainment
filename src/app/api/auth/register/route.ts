@@ -2,20 +2,39 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { getDb } from "@/lib/db";
 import { setSessionCookie, UserRole } from "@/lib/auth";
+import { resolvePortalFromHost } from "@/lib/subdomains";
 
 export async function POST(req: Request) {
   try {
+    const host = req.headers.get("host");
+    const portal = resolvePortalFromHost(host);
+
+    if (portal === "admin") {
+      return NextResponse.json(
+        { error: "Admin accounts are provisioned internally and cannot be self-registered." },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
     const phone = String(body.phone || "").trim();
-    const requestedRole = body.role === "organizer" ? "organizer" : "user";
-    const organizationName = String(body.organization_name || "").trim();
+    const assignedRole: UserRole = portal === "organizer" ? "organizer" : "user";
+    const organizationName =
+      assignedRole === "organizer" ? String(body.organization_name || "").trim() : "";
 
     if (!name || !email || password.length < 6) {
       return NextResponse.json(
         { error: "Please provide your name, a valid email, and a password (6+ characters)." },
+        { status: 400 }
+      );
+    }
+
+    if (assignedRole === "organizer" && !organizationName) {
+      return NextResponse.json(
+        { error: "Please provide your organizer brand or promoter name." },
         { status: 400 }
       );
     }
@@ -32,27 +51,29 @@ export async function POST(req: Request) {
     }
 
     const hash = bcrypt.hashSync(password, 10);
-    const verified = requestedRole === "user" ? 1 : 0;
+    const verified = assignedRole === "user" ? 1 : 0;
     const res = db
       .prepare(
         `INSERT INTO users (name, email, password_hash, role, phone, organization_name, verified)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
       )
-      .run(name, email, hash, requestedRole, phone, organizationName, verified);
+      .run(name, email, hash, assignedRole, phone, organizationName, verified);
 
     const userId = Number(res.lastInsertRowid);
 
-    // Link any previous guest orders/tickets matching this email
-    db.prepare("UPDATE orders SET user_id = ? WHERE LOWER(buyer_email) = ? AND user_id IS NULL").run(
-      userId,
-      email
-    );
-    db.prepare("UPDATE tickets SET user_id = ? WHERE LOWER(holder_email) = ? AND user_id IS NULL").run(
-      userId,
-      email
-    );
+    if (assignedRole === "user") {
+      // Link any previous guest orders/tickets matching this email
+      db.prepare("UPDATE orders SET user_id = ? WHERE LOWER(buyer_email) = ? AND user_id IS NULL").run(
+        userId,
+        email
+      );
+      db.prepare("UPDATE tickets SET user_id = ? WHERE LOWER(holder_email) = ? AND user_id IS NULL").run(
+        userId,
+        email
+      );
+    }
 
-    await setSessionCookie(userId, requestedRole as UserRole);
+    await setSessionCookie(userId, assignedRole);
 
     return NextResponse.json(
       {
@@ -60,7 +81,7 @@ export async function POST(req: Request) {
           id: userId,
           name,
           email,
-          role: requestedRole,
+          role: assignedRole,
           phone,
           organization_name: organizationName,
           verified,

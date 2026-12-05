@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { getDb, toPlain } from "@/lib/db";
 import { setSessionCookie, UserRole } from "@/lib/auth";
+import { buildPortalUrl, resolvePortalFromHost } from "@/lib/subdomains";
 
 export async function POST(req: Request) {
   try {
@@ -44,6 +45,36 @@ export async function POST(req: Request) {
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }
+      );
+    }
+
+    const host = req.headers.get("host");
+    const portal = resolvePortalFromHost(host);
+
+    if (portal === "admin" && user.role !== "admin") {
+      return NextResponse.json(
+        { error: "Access denied. Only No Stress HQ Admin accounts can sign in on this subdomain." },
+        { status: 403 }
+      );
+    }
+
+    if (portal === "organizer" && user.role !== "organizer") {
+      return NextResponse.json(
+        { error: "Access denied. Only Event Organizer accounts can sign in on this subdomain." },
+        { status: 403 }
+      );
+    }
+
+    if (portal === "public" && user.role !== "user") {
+      const targetPortal = user.role === "admin" ? "admin" : "organizer";
+      const portalUrl = buildPortalUrl(targetPortal, host);
+      return NextResponse.json(
+        {
+          error: `${
+            user.role === "admin" ? "Admin" : "Organizer"
+          } accounts must sign in on their dedicated portal (${portalUrl}).`,
+        },
+        { status: 403 }
       );
     }
 

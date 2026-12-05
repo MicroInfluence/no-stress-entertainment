@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import { CreditCard, Landmark, Smartphone, Lock, X, ShieldCheck } from "lucide-react";
 import { formatNaira } from "@/lib/format";
 
 export interface InitializedCheckout {
@@ -79,12 +78,12 @@ export function PaystackCheckoutModal({
                 color: "#6ba4ff",
               }}
             >
-              <Lock size={12} /> Paystack Automated Checkout
+              Secure Checkout
             </div>
             <h3 style={{ fontSize: 19, marginTop: 3 }}>{checkout.summary.eventTitle}</h3>
           </div>
           <button type="button" className="modal-close" onClick={onClose} aria-label="Close">
-            <X size={16} />
+            Close
           </button>
         </div>
 
@@ -130,21 +129,21 @@ export function PaystackCheckoutModal({
               className={`btn btn-sm ${channel === "card" ? "btn-primary" : "btn-outline"}`}
               onClick={() => setChannel("card")}
             >
-              <CreditCard size={14} /> Card
+              Card
             </button>
             <button
               type="button"
               className={`btn btn-sm ${channel === "bank_transfer" ? "btn-primary" : "btn-outline"}`}
               onClick={() => setChannel("bank_transfer")}
             >
-              <Landmark size={14} /> Transfer
+              Transfer
             </button>
             <button
               type="button"
               className={`btn btn-sm ${channel === "ussd" ? "btn-primary" : "btn-outline"}`}
               onClick={() => setChannel("ussd")}
             >
-              <Smartphone size={14} /> USSD
+              USSD
             </button>
           </div>
 
@@ -159,7 +158,7 @@ export function PaystackCheckoutModal({
               }}
             >
               <div className="form-group" style={{ marginBottom: 10 }}>
-                <label className="form-label">Test Card (Paystack Sandbox Ready)</label>
+                <label className="form-label">Test Card (Sandbox Mode)</label>
                 <input className="input mono" readOnly value="4084  0840  8408  4081" />
               </div>
               <div className="form-row-2">
@@ -185,12 +184,12 @@ export function PaystackCheckoutModal({
                 fontSize: 13,
               }}
             >
-              <div style={{ fontWeight: 800, marginBottom: 4 }}>Paystack Titan Trust Virtual Account</div>
+              <div style={{ fontWeight: 800, marginBottom: 4 }}>Instant Bank Transfer Account</div>
               <div className="mono" style={{ fontSize: 18, fontWeight: 800, color: "var(--nse-blue)" }}>
                 9840 1129 04
               </div>
               <div style={{ fontSize: 12, color: "var(--nse-slate)", marginTop: 4 }}>
-                Auto-confirms via Paystack webhook in seconds once transferred.
+                Auto-confirms in seconds once transferred.
               </div>
             </div>
           )}
@@ -239,7 +238,7 @@ export function PaystackCheckoutModal({
             id="paystack-confirm-pay-btn"
           >
             {processing
-              ? "Verifying with Paystack & Minting QR..."
+              ? "Confirming Payment & Minting QR..."
               : `Pay ${formatNaira(checkout.summary.totalNgn)} Now`}
           </button>
 
@@ -254,7 +253,6 @@ export function PaystackCheckoutModal({
               color: "var(--nse-slate)",
             }}
           >
-            <ShieldCheck size={14} color="var(--nse-blue)" />
             <span>256-bit Encrypted · Instant QR Ticket Minting</span>
           </div>
         </div>

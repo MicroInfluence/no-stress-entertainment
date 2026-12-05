@@ -1,19 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import Link from "next/link";
-import {
-  CalendarPlus,
-  QrCode,
-  Wallet,
-  LayoutGrid,
-  CheckCircle2,
-  UserCheck,
-  Plus,
-  Trash2,
-  ExternalLink,
-} from "lucide-react";
 import { useAuth } from "@/components/AuthContext";
+import { buildPortalUrl, getPortalDisplayDomain } from "@/lib/subdomains";
 import {
   CURATED_COVERS,
   EVENT_VIBES,
@@ -77,8 +66,18 @@ interface OrganizerOverview {
 }
 
 export default function OrganizerPage() {
-  const { user, loading: authLoading, demoLogin, openAuthModal, refreshUser, pushToast } =
+  const { host, user, loading: authLoading, demoLogin, refreshUser, pushToast } =
     useAuth();
+
+  // Dedicated Organizer Auth Gate State
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authName, setAuthName] = useState("");
+  const [authOrgName, setAuthOrgName] = useState("");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPhone, setAuthPhone] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState("");
 
   const [tab, setTab] = useState<"events" | "create" | "checkin" | "payouts">("events");
   const [data, setData] = useState<OrganizerOverview | null>(null);
@@ -123,7 +122,7 @@ export default function OrganizerPage() {
   const [savingBank, setSavingBank] = useState(false);
   const [requestingPayout, setRequestingPayout] = useState(false);
 
-  const canAccess = user && (user.role === "organizer" || user.role === "admin");
+  const canAccess = user?.role === "organizer";
 
   const loadDashboard = useCallback(async () => {
     if (!canAccess) return;
@@ -235,7 +234,7 @@ export default function OrganizerPage() {
         pushToast(out.error || "Could not save bank details.", "error");
         return;
       }
-      pushToast(`Paystack Subaccount connected: ${out.paystack_subaccount_code}`);
+      pushToast(`Settlement subaccount connected: ${out.paystack_subaccount_code}`);
       await refreshUser();
       await loadDashboard();
     } finally {
@@ -257,10 +256,51 @@ export default function OrganizerPage() {
         pushToast(out.error || "Could not trigger payout.", "error");
         return;
       }
-      pushToast(`Instant Paystack settlement sent! Ref: ${out.reference}`);
+      pushToast(`Instant settlement sent! Ref: ${out.reference}`);
       await loadDashboard();
     } finally {
       setRequestingPayout(false);
+    }
+  }
+
+  async function handleOrganizerAuth(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthBusy(true);
+    setAuthError("");
+    try {
+      const endpoint = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
+      const payload =
+        authMode === "login"
+          ? { email: authEmail, password: authPassword }
+          : {
+              name: authName,
+              organization_name: authOrgName,
+              email: authEmail,
+              phone: authPhone,
+              password: authPassword,
+              role: "organizer",
+            };
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        setAuthError(out.error || "Organizer authentication failed.");
+        return;
+      }
+      await refreshUser();
+      pushToast(
+        authMode === "login"
+          ? `Welcome back to Organizer Studio, ${out.user.name}!`
+          : `Organizer brand ${out.user.organization_name || out.user.name} registered!`
+      );
+    } catch {
+      setAuthError("Network error. Please try again.");
+    } finally {
+      setAuthBusy(false);
     }
   }
 
@@ -275,43 +315,170 @@ export default function OrganizerPage() {
   }
 
   if (!canAccess) {
+    const organizerDomain = getPortalDisplayDomain("organizer", host);
     return (
       <main>
         <section className="portal-header">
           <div className="container">
-            <div className="eyebrow">No Stress Organizer Studio</div>
+            <div className="eyebrow">Dedicated Subdomain · {organizerDomain}</div>
             <h1 style={{ fontSize: "clamp(28px, 4vw, 42px)", color: "#fff" }}>
-              Sell Out Your Event. Automate Every Naira.
+              No Stress Organizer Portal
             </h1>
             <p style={{ color: "var(--nse-muted-dark)", marginTop: 8, maxWidth: 620 }}>
-              Create multi-tier ticketed experiences, split revenue automatically into your Nigerian bank via Paystack Subaccounts, and verify QR tickets at the gate.
+              Isolated workspace for promoters, venues, and festival producers to publish multi-tier events, scan QR passes at the gate, and receive automated bank settlements.
             </p>
           </div>
         </section>
 
         <section className="section">
           <div className="container">
-            <div className="panel" style={{ maxWidth: 600, margin: "0 auto", textAlign: "center", padding: 40 }}>
-              <CalendarPlus size={40} color="var(--nse-blue)" style={{ marginBottom: 12 }} />
-              <h2 style={{ fontSize: 24, marginBottom: 8 }}>Organizer Access Required</h2>
-              <p style={{ fontSize: 14, color: "var(--nse-slate)", marginBottom: 22 }}>
-                Sign in with an Organizer account—or try our pre-seeded PulseLagos Live organizer workspace in one click.
-              </p>
-              <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+            <div className="panel" style={{ maxWidth: 520, margin: "0 auto", padding: 34 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 20 }}>
                 <button
                   type="button"
-                  onClick={() => demoLogin("organizer@nostress.ng")}
-                  className="btn btn-primary"
-                  id="organizer-gate-demo-btn"
+                  className={`btn btn-sm ${authMode === "login" ? "btn-black" : "btn-outline"}`}
+                  onClick={() => {
+                    setAuthMode("login");
+                    setAuthError("");
+                  }}
                 >
-                  <UserCheck size={16} /> Sign In as Demo Organizer (Tunde)
+                  Organizer Sign In
                 </button>
                 <button
                   type="button"
-                  onClick={() => openAuthModal("register")}
-                  className="btn btn-outline"
+                  className={`btn btn-sm ${authMode === "register" ? "btn-black" : "btn-outline"}`}
+                  onClick={() => {
+                    setAuthMode("register");
+                    setAuthError("");
+                  }}
                 >
-                  Register New Organizer Brand
+                  Register Brand
+                </button>
+              </div>
+
+              <h2 style={{ fontSize: 22, marginBottom: 6 }}>
+                {authMode === "login" ? "Sign in to Organizer Studio" : "Onboard Your Event Brand"}
+              </h2>
+              <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 18 }}>
+                {authMode === "login"
+                  ? "Enter your registered organizer email and password."
+                  : "Create your dedicated promoter workspace on No Stress Entertainment."}
+              </p>
+
+              {authError && (
+                <div
+                  style={{
+                    background: "var(--nse-danger-bg)",
+                    color: "var(--nse-danger)",
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    marginBottom: 14,
+                  }}
+                >
+                  {authError}
+                </div>
+              )}
+
+              <form onSubmit={handleOrganizerAuth}>
+                {authMode === "register" && (
+                  <>
+                    <div className="form-group">
+                      <label className="form-label">Contact Full Name</label>
+                      <input
+                        className="input"
+                        required
+                        value={authName}
+                        onChange={(e) => setAuthName(e.target.value)}
+                        placeholder="e.g. Tunde Balogun"
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">Brand / Promoter Name</label>
+                      <input
+                        className="input"
+                        required
+                        value={authOrgName}
+                        onChange={(e) => setAuthOrgName(e.target.value)}
+                        placeholder="e.g. PulseLagos Live Productions"
+                      />
+                    </div>
+                  </>
+                )}
+
+                <div className="form-group">
+                  <label className="form-label">Organizer Email</label>
+                  <input
+                    className="input"
+                    type="email"
+                    required
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(e.target.value)}
+                    placeholder="organizer@yourbrand.ng"
+                  />
+                </div>
+
+                {authMode === "register" && (
+                  <div className="form-group">
+                    <label className="form-label">Phone / WhatsApp</label>
+                    <input
+                      className="input"
+                      value={authPhone}
+                      onChange={(e) => setAuthPhone(e.target.value)}
+                      placeholder="+234 803 000 0000"
+                    />
+                  </div>
+                )}
+
+                <div className="form-group">
+                  <label className="form-label">Password</label>
+                  <input
+                    className="input"
+                    type="password"
+                    required
+                    minLength={6}
+                    value={authPassword}
+                    onChange={(e) => setAuthPassword(e.target.value)}
+                    placeholder="••••••••"
+                  />
+                </div>
+
+                <button type="submit" disabled={authBusy} className="btn btn-primary btn-full btn-lg">
+                  {authBusy
+                    ? "Authenticating..."
+                    : authMode === "login"
+                    ? "Sign In to Organizer Portal"
+                    : "Create Organizer Account"}
+                </button>
+              </form>
+
+              <div
+                style={{
+                  marginTop: 20,
+                  paddingTop: 16,
+                  borderTop: "1px solid var(--nse-border-light)",
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.08em",
+                    color: "var(--nse-slate)",
+                    marginBottom: 10,
+                  }}
+                >
+                  Local Demo Organizer Account (organizer@nostress.ng)
+                </div>
+                <button
+                  type="button"
+                  onClick={() => demoLogin("organizer@nostress.ng")}
+                  className="btn btn-outline btn-sm btn-full"
+                  id="organizer-gate-demo-btn"
+                >
+                  Sign In as Demo Organizer (PulseLagos Live)
                 </button>
               </div>
             </div>
@@ -330,7 +497,7 @@ export default function OrganizerPage() {
               Organizer Workspace · {data?.organizer.organization_name || user.name}
             </div>
             <h1 style={{ fontSize: "clamp(28px, 3.8vw, 38px)", color: "#fff" }}>
-              Events, QR Gate Check-In &amp; Paystack Payouts
+              Events, QR Gate Check-In &amp; Payouts
             </h1>
             <p style={{ fontSize: 13, color: "var(--nse-muted-dark)", marginTop: 6 }}>
               Subaccount:{" "}
@@ -339,7 +506,7 @@ export default function OrganizerPage() {
               </span>{" "}
               · Status:{" "}
               <strong style={{ color: data?.organizer.verified ? "#6ef2b8" : "#ffd166" }}>
-                {data?.organizer.verified ? "Verified Partner ✓" : "Pending Admin Review"}
+                {data?.organizer.verified ? "Verified Partner" : "Pending Admin Review"}
               </strong>
             </p>
           </div>
@@ -349,7 +516,7 @@ export default function OrganizerPage() {
             onClick={() => setTab("create")}
             className="btn btn-primary"
           >
-            <Plus size={16} /> Publish New Event
+            Publish New Event
           </button>
         </div>
       </section>
@@ -397,28 +564,28 @@ export default function OrganizerPage() {
               className={`tab-btn ${tab === "events" ? "active" : ""}`}
               onClick={() => setTab("events")}
             >
-              <LayoutGrid size={15} /> Managed Events ({data?.events.length || 0})
+              Managed Events ({data?.events.length || 0})
             </button>
             <button
               type="button"
               className={`tab-btn ${tab === "create" ? "active" : ""}`}
               onClick={() => setTab("create")}
             >
-              <CalendarPlus size={15} /> Publish New Event
+              Publish New Event
             </button>
             <button
               type="button"
               className={`tab-btn ${tab === "checkin" ? "active" : ""}`}
               onClick={() => setTab("checkin")}
             >
-              <QrCode size={15} /> QR Gate Check-In &amp; Guestlist
+              QR Gate Check-In &amp; Guestlist
             </button>
             <button
               type="button"
               className={`tab-btn ${tab === "payouts" ? "active" : ""}`}
               onClick={() => setTab("payouts")}
             >
-              <Wallet size={15} /> Paystack Settlements
+              Payouts &amp; Settlements
             </button>
           </div>
 
@@ -502,9 +669,14 @@ export default function OrganizerPage() {
                                 </span>
                               </td>
                               <td>
-                                <Link href={`/events/${ev.slug}`} className="btn btn-outline btn-sm">
-                                  View <ExternalLink size={12} />
-                                </Link>
+                                <a
+                                  href={buildPortalUrl("public", host, `/events/${ev.slug}`)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="btn btn-outline btn-sm"
+                                >
+                                  View
+                                </a>
                               </td>
                             </tr>
                           );
@@ -520,7 +692,7 @@ export default function OrganizerPage() {
                 <div className="panel" style={{ maxWidth: 820 }}>
                   <h2 style={{ fontSize: 22, marginBottom: 6 }}>Publish a New Ticketed Experience</h2>
                   <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 20 }}>
-                    Verified organizers go live immediately with automated Paystack NGN checkout and QR pass minting.
+                    Verified organizers go live immediately with automated NGN checkout and QR pass minting.
                   </p>
 
                   <form onSubmit={handleCreateEvent}>
@@ -569,8 +741,6 @@ export default function OrganizerPage() {
                           onChange={(e) => setCity(e.target.value)}
                         >
                           <option value="Lagos">Lagos</option>
-                          <option value="Abuja">Abuja</option>
-                          <option value="Port Harcourt">Port Harcourt</option>
                         </select>
                       </div>
                     </div>
@@ -675,7 +845,7 @@ export default function OrganizerPage() {
                             ])
                           }
                         >
-                          <Plus size={14} /> Add Tier
+                          Add Tier
                         </button>
                       </div>
 
@@ -742,7 +912,7 @@ export default function OrganizerPage() {
                                   onClick={() => setTiers(tiers.filter((_, i) => i !== idx))}
                                   aria-label="Remove tier"
                                 >
-                                  <Trash2 size={14} />
+                                  Remove
                                 </button>
                               )}
                             </div>
@@ -774,7 +944,7 @@ export default function OrganizerPage() {
                     </div>
 
                     <button type="submit" disabled={creating} className="btn btn-primary btn-lg">
-                      {creating ? "Publishing Event..." : "Publish Event & Enable Paystack Sales"}
+                      {creating ? "Publishing Event..." : "Publish Event & Enable Ticket Sales"}
                     </button>
                   </form>
                 </div>
@@ -805,7 +975,6 @@ export default function OrganizerPage() {
                         className="btn btn-primary"
                         id="gate-checkin-btn"
                       >
-                        <QrCode size={16} />
                         {checkingIn ? "Checking..." : "Verify Gate"}
                       </button>
                     </div>
@@ -862,9 +1031,7 @@ export default function OrganizerPage() {
                               </td>
                               <td>
                                 {a.checked_in ? (
-                                  <span className="badge badge-success">
-                                    <CheckCircle2 size={12} /> Checked In
-                                  </span>
+                                  <span className="badge badge-success">Checked In</span>
                                 ) : (
                                   <span className="badge badge-blue">Valid Pass</span>
                                 )}
@@ -896,9 +1063,9 @@ export default function OrganizerPage() {
               {tab === "payouts" && (
                 <div className="split-grid">
                   <div className="panel">
-                    <h2 style={{ fontSize: 20, marginBottom: 6 }}>Paystack Settlement Bank Account</h2>
+                    <h2 style={{ fontSize: 20, marginBottom: 6 }}>Settlement Bank Account</h2>
                     <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 16 }}>
-                      Ticket revenue automatically splits to your Paystack Subaccount upon checkout.
+                      Ticket revenue automatically splits to your linked settlement subaccount upon checkout.
                     </p>
                     <form onSubmit={handleSaveBank}>
                       <div className="form-group">
@@ -928,7 +1095,7 @@ export default function OrganizerPage() {
                         />
                       </div>
                       <button type="submit" disabled={savingBank} className="btn btn-black">
-                        {savingBank ? "Linking..." : "Save & Sync Paystack Subaccount"}
+                        {savingBank ? "Linking..." : "Save Settlement Account"}
                       </button>
                     </form>
                   </div>

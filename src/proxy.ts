@@ -1,0 +1,106 @@
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+
+type PortalKind = "public" | "organizer" | "admin";
+
+function detectPortal(hostHeader: string | null): PortalKind {
+  if (!hostHeader) return "public";
+  const hostname = hostHeader.trim().toLowerCase().split(":")[0];
+  if (hostname.startsWith("organizers.") || hostname.startsWith("organizer.")) {
+    return "organizer";
+  }
+  if (hostname.startsWith("admin.")) {
+    return "admin";
+  }
+  return "public";
+}
+
+function getSubdomainOrigin(target: PortalKind, hostHeader: string | null): string {
+  const raw = (hostHeader || "localhost:3000").trim().toLowerCase();
+  const [hostname, port = ""] = raw.split(":");
+
+  const isLocal =
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname === "127.0.0.1" ||
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname) ||
+    Boolean(port);
+
+  const baseDomain =
+    hostname === "localhost" ||
+    hostname.endsWith(".localhost") ||
+    hostname === "127.0.0.1" ||
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)
+      ? "localhost"
+      : hostname.replace(/^(www|organizers|organizer|admin)\./, "");
+
+  const protocol = isLocal ? "http" : "https";
+  const portSuffix = port ? `:${port}` : "";
+
+  if (target === "organizer") return `${protocol}://organizers.${baseDomain}${portSuffix}`;
+  if (target === "admin") return `${protocol}://admin.${baseDomain}${portSuffix}`;
+  return `${protocol}://${baseDomain}${portSuffix}`;
+}
+
+export function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+  const host = request.headers.get("host");
+  const portal = detectPortal(host);
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nse-portal", portal);
+
+  // 1. Dedicated Organizer Subdomain (e.g. organizers.nse.com / organizers.localhost:3000)
+  if (portal === "organizer") {
+    if (pathname === "/organizer") {
+      return NextResponse.redirect(new URL(`/${search}`, request.url));
+    }
+    if (pathname === "/") {
+      const rewriteUrl = request.nextUrl.clone();
+      rewriteUrl.pathname = "/organizer";
+      return NextResponse.rewrite(rewriteUrl, {
+        request: { headers: requestHeaders },
+      });
+    }
+    // Keep organizer subdomain strictly isolated to Organizer Studio
+    return NextResponse.redirect(new URL("/", request.url));
+  }
+
+  // 2. Dedicated Admin Subdomain (e.g. admin.nse.com / admin.localhost:3000)
+  if (portal === "admin") {
+    if (pathname === "/admin") {
+      return NextResponse.redirect(new URL(`/${search}`, request.url));
+    }
+    if (pathname === "/") {
+      const rewriteUrl = request.nextUrl.clone();
+      rewriteUrl.pathname = "/admin";
+      return NextResponse.rewrite(rewriteUrl, {
+        request: { headers: requestHeaders },
+      });
+    }
+    // Keep admin subdomain strictly isolated to Admin Command Center
+    return NextResponse.redirect(new URL("/", request.url));
+  }
+
+  // 3. Public Storefront (e.g. nse.com / localhost:3000)
+  // Block /organizer and /admin on the main site and route them to their dedicated subdomains
+  if (pathname === "/organizer" || pathname.startsWith("/organizer/")) {
+    const targetOrigin = getSubdomainOrigin("organizer", host);
+    return NextResponse.redirect(`${targetOrigin}/${search}`);
+  }
+
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    const targetOrigin = getSubdomainOrigin("admin", host);
+    return NextResponse.redirect(`${targetOrigin}/${search}`);
+  }
+
+  return NextResponse.next({
+    request: { headers: requestHeaders },
+  });
+}
+
+export const config = {
+  matcher: [
+    "/((?!api|_next/static|_next/image|images|favicon\\.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js)$).*)",
+  ],
+};

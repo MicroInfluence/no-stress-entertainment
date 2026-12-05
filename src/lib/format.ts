@@ -30,6 +30,16 @@ export function formatEventTime(isoDate: string): string {
   }).format(date);
 }
 
+export function formatEventMonthDay(isoDate: string): { month: string; day: string } {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return { month: "SOON", day: "--" };
+  const month = new Intl.DateTimeFormat("en-NG", { month: "short" })
+    .format(date)
+    .toUpperCase();
+  const day = String(date.getDate()).padStart(2, "0");
+  return { month, day };
+}
+
 export function formatDateTimeShort(isoDate: string): string {
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
