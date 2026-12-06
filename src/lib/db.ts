@@ -299,30 +299,46 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
     {
       slug: "vickijazz-live-2",
       title: "Vickijazz Live 2.0",
-      tagline: "Packaged by No Stress Ent. x Inimex Ent. Live concert experience in Bayelsa.",
+      tagline: "Packaged by No Stress Ent. x Inimex Ent. Live at Cherryl Lounge, Yenagoa.",
       description:
-        "No Stress Entertainment and Inimex Entertainment present Vickijazz Live 2.0 on December 23, 2026 in Bayelsa. Experience a high-energy live performance, full live band, surprise guest appearances, and zero-queue QR gate entry. For sponsorship & inquiries: +234 803 083 4373.",
+        "No Stress Entertainment and Inimex Entertainment present Vickijazz Live 2.0 on December 23, 2026 at Cherryl Lounge, Nikton Road, Kpansia, Yenagoa, Bayelsa State. Red Carpet begins at 5:30 PM and the Main Event kicks off at 6:00 PM. Experience a high-energy live performance, full live band, surprise guest appearances, and zero-queue QR gate entry.",
       vibe: "Live Music",
       city: "Bayelsa",
-      venue: "Bayelsa (Venue TBA)",
-      address: "Yenagoa, Bayelsa State. Sponsorship & Inquiries: +234 803 083 4373",
-      eventDate: "2026-12-23T18:00:00.000Z",
-      doorsOpen: "6:00 PM",
+      venue: "Cherryl Lounge",
+      address: "Cherryl Lounge, Nikton Road, Kpansia, Yenagoa, Bayelsa State",
+      eventDate: "2026-12-23T17:00:00.000Z",
+      doorsOpen: "Red Carpet 5:30 PM | Main Event 6:00 PM",
       coverImage: "/images/event-vickijazz-live-2.jpg",
       featured: 1,
       highlights: [
         "Headliner: Vickijazz Live 2.0",
+        "Red Carpet: 5:30 PM | Main Event: 6:00 PM",
         "Packaged by No Stress Ent. & Inimex Ent.",
-        "Live Band & Surprise Guest Performances",
-        "Instant QR Express Gate Entry",
+        "Live Band, Surprise Guests & Express QR Entry",
       ],
-      tier: {
-        name: "Free General Entry",
-        description: "Complimentary concert admission. Register for your instant QR gate pass.",
-        price: 0,
-        total: 1000,
-        perks: ["Free Concert Entry", "Fast-Track QR Pass"],
-      },
+      tiers: [
+        {
+          name: "Regular",
+          description: "Standard concert admission with instant QR gate pass.",
+          price: 5000,
+          total: 500,
+          perks: ["General Concert Entry", "Fast-Track QR Pass"],
+        },
+        {
+          name: "VIP",
+          description: "Elevated VIP lounge access with priority check-in.",
+          price: 20000,
+          total: 150,
+          perks: ["VIP Lounge Access", "Priority Express QR Entry", "Dedicated Bar Access"],
+        },
+        {
+          name: "Table for 4",
+          description: "Reserved VIP table seating for 4 guests with bottle service.",
+          price: 100000,
+          total: 25,
+          perks: ["Reserved Table for 4", "Bottle Service", "Host Escort & Express QR Entry"],
+        },
+      ],
     },
     {
       slug: "obele-block-party-4",
@@ -344,13 +360,15 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
         "New Year's Eve Block Party (11:30 PM)",
         "Express QR Gate Entry",
       ],
-      tier: {
-        name: "General Block Entry",
-        description: "Complimentary New Year's Eve block party admission with instant QR pass.",
-        price: 0,
-        total: 1000,
-        perks: ["Block Party Access", "Fast-Track QR Pass"],
-      },
+      tiers: [
+        {
+          name: "General Block Entry",
+          description: "Complimentary New Year's Eve block party admission with instant QR pass.",
+          price: 0,
+          total: 1000,
+          perks: ["Block Party Access", "Fast-Track QR Pass"],
+        },
+      ],
     },
     {
       slug: "prime-time-v2",
@@ -372,13 +390,15 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
         "New Date, Venue & Lineup Coming Soon",
         "Early Access Drop Announcements",
       ],
-      tier: {
-        name: "Early Access Pass (Coming Soon)",
-        description: "Coming Soon. Early access registration for Prime Time V2.",
-        price: 0,
-        total: 500,
-        perks: ["Coming Soon Early Access", "Priority Drop Notice"],
-      },
+      tiers: [
+        {
+          name: "Early Access Pass (Coming Soon)",
+          description: "Coming Soon. Early access registration for Prime Time V2.",
+          price: 0,
+          total: 500,
+          perks: ["Coming Soon Early Access", "Priority Drop Notice"],
+        },
+      ],
     },
   ];
 
@@ -418,20 +438,22 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
       .run();
 
     const eventId = Number(evRes.meta?.last_row_id ?? 1);
-    await d1
-      .prepare(
-        `INSERT INTO ticket_tiers (event_id, name, description, price_ngn, quantity_total, quantity_sold, perks_json)
-         VALUES (?, ?, ?, ?, ?, 0, ?)`
-      )
-      .bind(
-        eventId,
-        ev.tier.name,
-        ev.tier.description,
-        ev.tier.price,
-        ev.tier.total,
-        JSON.stringify(ev.tier.perks)
-      )
-      .run();
+    for (const tier of ev.tiers) {
+      await d1
+        .prepare(
+          `INSERT INTO ticket_tiers (event_id, name, description, price_ngn, quantity_total, quantity_sold, perks_json)
+           VALUES (?, ?, ?, ?, ?, 0, ?)`
+        )
+        .bind(
+          eventId,
+          tier.name,
+          tier.description,
+          tier.price,
+          tier.total,
+          JSON.stringify(tier.perks)
+        )
+        .run();
+    }
   }
 
   // Ensure Obele Block Party 4.0 location is Bayelsa on existing local DBs

@@ -39,19 +39,23 @@ function getWhatsappLink(): string {
 }
 
 function getPublicBaseUrl(): string {
-  return getSiteUrl();
+  const siteUrl = getSiteUrl();
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(siteUrl)) {
+    return siteUrl;
+  }
+  return siteUrl || "https://nostressentertainment.com";
 }
 
 function getAdminBaseUrl(): string {
-  const root = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "nostressentertainment.com")
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, "")
-    .replace(/\/.*$/, "");
-  if (root.includes("localhost") || root.startsWith("127.0.0.1")) {
-    return `http://admin.${root}`;
+  const publicUrl = getPublicBaseUrl();
+  try {
+    const parsed = new URL(publicUrl);
+    const bareHost = parsed.hostname.replace(/^(www|admin|organizers|organizer)\./i, "");
+    const portSuffix = parsed.port ? `:${parsed.port}` : "";
+    return `${parsed.protocol}//admin.${bareHost}${portSuffix}`;
+  } catch {
+    return "https://admin.nostressentertainment.com";
   }
-  return `https://admin.${root}`;
 }
 
 export interface SendEmailResult {
