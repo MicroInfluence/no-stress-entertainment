@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "no-stress-entertainment",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-06",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "no-stress-entertainment"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "no-stress-db",
+      "database_id": "72a63f44-63df-4762-aef1-aab3eedca0e7"
+    }
+  ],
+  // Enable R2 once in Cloudflare Dashboard, create bucket `no-stress-media`, then uncomment:
+  // "r2_buckets": [
+  //   {
+  //     "binding": "MEDIA_BUCKET",
+  //     "bucket_name": "no-stress-media"
+  //   }
+  // ],
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  }
+}

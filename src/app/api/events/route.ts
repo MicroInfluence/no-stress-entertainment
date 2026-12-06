@@ -5,7 +5,7 @@ import { slugify } from "@/lib/format";
 
 export async function GET(req: Request) {
   try {
-    const db = getDb();
+    const db = await getDb();
     const user = await getCurrentUser();
     const { searchParams } = new URL(req.url);
     const vibe = searchParams.get("vibe");
@@ -38,25 +38,24 @@ export async function GET(req: Request) {
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
 
     const events = toPlainArray<Record<string, unknown>>(
-      db
-        .prepare(
-          `SELECT e.*, u.name as organizer_name, u.organization_name, u.verified as organizer_verified
-           FROM events e
-           JOIN users u ON u.id = e.organizer_id
-           ${whereClause}
-           ORDER BY e.featured DESC, e.event_date ASC`
-        )
-        .all(...params)
+      await db.all(
+        `SELECT e.*, u.name as organizer_name, u.organization_name, u.verified as organizer_verified
+         FROM events e
+         JOIN users u ON u.id = e.organizer_id
+         ${whereClause}
+         ORDER BY e.featured DESC, e.event_date ASC`,
+        ...params
+      )
     );
 
     const tiers = toPlainArray<Record<string, unknown>>(
-      db.prepare("SELECT * FROM ticket_tiers ORDER BY price_ngn ASC").all()
+      await db.all("SELECT * FROM ticket_tiers ORDER BY price_ngn ASC")
     );
 
     const savedSet = new Set<number>();
     if (user) {
       const savedRows = toPlainArray<{ event_id: number }>(
-        db.prepare("SELECT event_id FROM saved_events WHERE user_id = ?").all(user.id)
+        await db.all("SELECT event_id FROM saved_events WHERE user_id = ?", user.id)
       );
       savedRows.forEach((r) => savedSet.add(r.event_id));
     }
@@ -125,62 +124,57 @@ export async function POST(req: Request) {
       );
     }
 
-    const db = getDb();
+    const db = await getDb();
     let slug = slugify(title) || `event-${Date.now()}`;
-    const clash = db.prepare("SELECT id FROM events WHERE slug = ?").get(slug);
+    const clash = await db.first("SELECT id FROM events WHERE slug = ?", slug);
     if (clash) {
       slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
     }
 
     const initialStatus = user.role === "admin" || user.verified ? "published" : "pending";
 
-    db.exec("BEGIN IMMEDIATE");
-    try {
-      const evRes = db
-        .prepare(
-          `INSERT INTO events (slug, organizer_id, title, tagline, description, vibe, city, venue, address, event_date, doors_open, cover_image, featured, status, highlights_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
-        )
-        .run(
-          slug,
-          user.id,
-          title,
-          tagline || `Live at ${venue}, ${city}`,
-          description,
-          vibe,
-          city,
-          venue,
-          address || `${venue}, ${city}`,
-          new Date(eventDate).toISOString(),
-          doorsOpen,
-          coverImage,
-          initialStatus,
-          JSON.stringify(highlights)
-        );
+    const evRes = await db.run(
+      `INSERT INTO events (slug, organizer_id, title, tagline, description, vibe, city, venue, address, event_date, doors_open, cover_image, featured, status, highlights_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      slug,
+      user.id,
+      title,
+      tagline || `Live at ${venue}, ${city}`,
+      description,
+      vibe,
+      city,
+      venue,
+      address || `${venue}, ${city}`,
+      new Date(eventDate).toISOString(),
+      doorsOpen,
+      coverImage,
+      initialStatus,
+      JSON.stringify(highlights)
+    );
 
-      const eventId = Number(evRes.lastInsertRowid);
-      const insertTier = db.prepare(
+    const eventId = Number(evRes.lastInsertRowid);
+
+    for (const tier of tiers) {
+      const tierName = String(tier.name || "Standard Pass").trim();
+      const tierDesc = String(tier.description || "").trim();
+      const price = Math.max(0, Math.round(Number(tier.price_ngn) || 0));
+      const qty = Math.max(1, Math.round(Number(tier.quantity_total) || 50));
+      const perks = Array.isArray(tier.perks)
+        ? tier.perks.map((p: unknown) => String(p).trim()).filter(Boolean)
+        : ["Instant QR Entry"];
+      await db.run(
         `INSERT INTO ticket_tiers (event_id, name, description, price_ngn, quantity_total, quantity_sold, perks_json)
-         VALUES (?, ?, ?, ?, ?, 0, ?)`
+         VALUES (?, ?, ?, ?, ?, 0, ?)`,
+        eventId,
+        tierName,
+        tierDesc,
+        price,
+        qty,
+        JSON.stringify(perks)
       );
-
-      for (const tier of tiers) {
-        const tierName = String(tier.name || "Standard Pass").trim();
-        const tierDesc = String(tier.description || "").trim();
-        const price = Math.max(0, Math.round(Number(tier.price_ngn) || 0));
-        const qty = Math.max(1, Math.round(Number(tier.quantity_total) || 50));
-        const perks = Array.isArray(tier.perks)
-          ? tier.perks.map((p: unknown) => String(p).trim()).filter(Boolean)
-          : ["Instant QR Entry"];
-        insertTier.run(eventId, tierName, tierDesc, price, qty, JSON.stringify(perks));
-      }
-
-      db.exec("COMMIT");
-      return NextResponse.json({ ok: true, slug, eventId, status: initialStatus }, { status: 201 });
-    } catch (err) {
-      db.exec("ROLLBACK");
-      throw err;
     }
+
+    return NextResponse.json({ ok: true, slug, eventId, status: initialStatus }, { status: 201 });
   } catch (error) {
     console.error("POST /api/events error:", error);
     return NextResponse.json({ error: "Could not create event." }, { status: 500 });

@@ -13,24 +13,31 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
     }
 
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT id FROM newsletter_subscribers WHERE LOWER(email) = ?")
-      .get(email);
+    const db = await getDb();
+    const existing = await db.first(
+      "SELECT id FROM newsletter_subscribers WHERE LOWER(email) = ?",
+      email
+    );
 
     if (existing) {
-      db.prepare(
-        "UPDATE newsletter_subscribers SET status = 'active', favorite_vibe = ?, name = COALESCE(NULLIF(?, ''), name) WHERE LOWER(email) = ?"
-      ).run(favoriteVibe, name, email);
+      await db.run(
+        "UPDATE newsletter_subscribers SET status = 'active', favorite_vibe = ?, name = COALESCE(NULLIF(?, ''), name) WHERE LOWER(email) = ?",
+        favoriteVibe,
+        name,
+        email
+      );
       return NextResponse.json({
         ok: true,
-        message: "You're already on the No Stress VIP Insider list — preferences updated!",
+        message: "You're already on the No Stress VIP Insider list. Preferences updated!",
       });
     }
 
-    db.prepare(
-      "INSERT INTO newsletter_subscribers (email, name, favorite_vibe, status) VALUES (?, ?, ?, 'active')"
-    ).run(email, name, favoriteVibe);
+    await db.run(
+      "INSERT INTO newsletter_subscribers (email, name, favorite_vibe, status) VALUES (?, ?, ?, 'active')",
+      email,
+      name,
+      favoriteVibe
+    );
 
     return NextResponse.json(
       {
@@ -62,21 +69,26 @@ export async function PUT(req: Request) {
       return NextResponse.json({ error: "Subject and message body are required." }, { status: 400 });
     }
 
-    const db = getDb();
+    const db = await getDb();
     const recipients = toPlainArray<{ email: string }>(
       targetVibe === "All Vibes"
-        ? db.prepare("SELECT email FROM newsletter_subscribers WHERE status = 'active'").all()
-        : db
-            .prepare(
-              "SELECT email FROM newsletter_subscribers WHERE status = 'active' AND (favorite_vibe = ? OR favorite_vibe = 'All Vibes')"
-            )
-            .all(targetVibe)
+        ? await db.all("SELECT email FROM newsletter_subscribers WHERE status = 'active'")
+        : await db.all(
+            "SELECT email FROM newsletter_subscribers WHERE status = 'active' AND (favorite_vibe = ? OR favorite_vibe = 'All Vibes')",
+            targetVibe
+          )
     );
 
-    db.prepare(
+    await db.run(
       `INSERT INTO newsletter_campaigns (subject, preview_text, body_html, target_vibe, recipient_count, sent_by)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    ).run(subject, previewText, bodyHtml, targetVibe, recipients.length, user.id);
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      subject,
+      previewText,
+      bodyHtml,
+      targetVibe,
+      recipients.length,
+      user.id
+    );
 
     return NextResponse.json({
       ok: true,

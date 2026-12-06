@@ -4,7 +4,7 @@ import { getSiteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const siteUrl = getSiteUrl();
   const now = new Date();
 
@@ -37,11 +37,11 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   let eventRoutes: MetadataRoute.Sitemap = [];
   try {
-    const db = getDb();
+    const db = await getDb();
     const events = toPlainArray<{ slug: string; created_at?: string; event_date?: string }>(
-      db
-        .prepare("SELECT slug, created_at, event_date FROM events WHERE status = 'published' ORDER BY featured DESC, event_date ASC")
-        .all()
+      await db.all(
+        "SELECT slug, created_at, event_date FROM events WHERE status = 'published' ORDER BY featured DESC, event_date ASC"
+      )
     );
 
     eventRoutes = events.map((ev) => ({

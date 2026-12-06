@@ -138,7 +138,7 @@ export default function HomePage() {
               Zero Stress.
             </h1>
             <p className="hero-sub">
-              Nigeria&apos;s curated live-events firm and digital ticketing platform. Discover concerts, rooftop parties, comedy, and VIP galas—book in seconds and walk straight in with instant QR passes.
+              Nigeria&apos;s curated live-events firm and digital ticketing platform. Discover concerts, rooftop parties, comedy, and VIP galas. Book in seconds and walk straight in with instant QR passes.
             </p>
 
             <div className="hero-search-row">
@@ -190,7 +190,7 @@ export default function HomePage() {
                 {flagship?.title || "Vickijazz Live 2.0"}
               </h2>
               <p style={{ fontSize: 13, color: "var(--nse-muted-dark)", marginTop: 4 }}>
-                {flagship?.tagline || "Packaged by No Stress Ent. × Inimex Ent. — Live concert experience in Bayelsa."}
+                {flagship?.tagline || "Packaged by No Stress Ent. x Inimex Ent. Live concert experience in Bayelsa."}
               </p>
 
               <div className="countdown-grid">

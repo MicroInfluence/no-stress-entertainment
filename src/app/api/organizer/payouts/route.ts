@@ -19,11 +19,15 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const db = getDb();
+  const db = await getDb();
   const subCode = subaccount || `ACCT_nse_${user.id}_${accountNumber.slice(-4)}`;
-  db.prepare(
-    `UPDATE users SET bank_name = ?, account_number = ?, paystack_subaccount_code = ? WHERE id = ?`
-  ).run(bankName, accountNumber, subCode, user.id);
+  await db.run(
+    `UPDATE users SET bank_name = ?, account_number = ?, paystack_subaccount_code = ? WHERE id = ?`,
+    bankName,
+    accountNumber,
+    subCode,
+    user.id
+  );
 
   return NextResponse.json({ ok: true, paystack_subaccount_code: subCode });
 }
@@ -49,12 +53,17 @@ export async function POST(req: Request) {
     );
   }
 
-  const db = getDb();
+  const db = await getDb();
   const ref = `NSE-PAYOUT-${Date.now().toString(36).toUpperCase()}`;
-  db.prepare(
+  await db.run(
     `INSERT INTO payouts (organizer_id, amount_ngn, bank_name, account_number, reference, status)
-     VALUES (?, ?, ?, ?, ?, 'paid')`
-  ).run(user.id, amountNgn, user.bank_name, user.account_number, ref);
+     VALUES (?, ?, ?, ?, ?, 'paid')`,
+    user.id,
+    amountNgn,
+    user.bank_name,
+    user.account_number,
+    ref
+  );
 
   return NextResponse.json({ ok: true, reference: ref, status: "paid" }, { status: 201 });
 }

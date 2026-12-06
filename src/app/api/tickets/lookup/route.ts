@@ -15,17 +15,17 @@ export async function POST(req: Request) {
       );
     }
 
-    const db = getDb();
-    const orderRow = db
-      .prepare(
-        `SELECT o.*, e.title as event_title, e.slug as event_slug, e.venue, e.city, e.event_date, e.doors_open,
-                tt.name as tier_name, tt.price_ngn
-         FROM orders o
-         JOIN events e ON e.id = o.event_id
-         JOIN ticket_tiers tt ON tt.id = o.tier_id
-         WHERE LOWER(o.buyer_email) = ? AND UPPER(o.reference) = ?`
-      )
-      .get(email, reference);
+    const db = await getDb();
+    const orderRow = await db.first(
+      `SELECT o.*, e.title as event_title, e.slug as event_slug, e.venue, e.city, e.event_date, e.doors_open,
+              tt.name as tier_name, tt.price_ngn
+       FROM orders o
+       JOIN events e ON e.id = o.event_id
+       JOIN ticket_tiers tt ON tt.id = o.tier_id
+       WHERE LOWER(o.buyer_email) = ? AND UPPER(o.reference) = ?`,
+      email,
+      reference
+    );
 
     if (!orderRow) {
       return NextResponse.json(
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     }
 
     const rawTickets = toPlainArray<Record<string, unknown>>(
-      db.prepare("SELECT * FROM tickets WHERE order_id = ? ORDER BY id ASC").all(Number(order.id))
+      await db.all("SELECT * FROM tickets WHERE order_id = ? ORDER BY id ASC", Number(order.id))
     );
 
     const tickets = await Promise.all(

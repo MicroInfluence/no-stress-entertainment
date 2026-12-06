@@ -102,13 +102,12 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   const payload = verifySessionToken(token);
   if (!payload) return null;
 
-  const db = getDb();
-  const row = db
-    .prepare(
-      `SELECT id, name, email, role, phone, organization_name, verified, paystack_subaccount_code, bank_name, account_number
-       FROM users WHERE id = ?`
-    )
-    .get(payload.uid);
+  const db = await getDb();
+  const row = await db.first<SessionUser>(
+    `SELECT id, name, email, role, phone, organization_name, verified, paystack_subaccount_code, bank_name, account_number
+     FROM users WHERE id = ?`,
+    payload.uid
+  );
   if (!row) return null;
   return toPlain<SessionUser>(row);
 }

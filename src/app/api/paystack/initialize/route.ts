@@ -21,17 +21,16 @@ export async function POST(req: Request) {
       );
     }
 
-    const db = getDb();
+    const db = await getDb();
     const user = await getCurrentUser();
 
-    const eventRow = db
-      .prepare(
-        `SELECT e.id, e.title, e.slug, e.status, u.paystack_subaccount_code
-         FROM events e
-         JOIN users u ON u.id = e.organizer_id
-         WHERE e.id = ?`
-      )
-      .get(eventId);
+    const eventRow = await db.first(
+      `SELECT e.id, e.title, e.slug, e.status, u.paystack_subaccount_code
+       FROM events e
+       JOIN users u ON u.id = e.organizer_id
+       WHERE e.id = ?`,
+      eventId
+    );
 
     if (!eventRow) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
@@ -48,9 +47,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Ticket sales are currently paused for this event." }, { status: 400 });
     }
 
-    const tierRow = db
-      .prepare("SELECT * FROM ticket_tiers WHERE id = ? AND event_id = ?")
-      .get(tierId, eventId);
+    const tierRow = await db.first(
+      "SELECT * FROM ticket_tiers WHERE id = ? AND event_id = ?",
+      tierId,
+      eventId
+    );
     if (!tierRow) {
       return NextResponse.json({ error: "Selected ticket tier not found." }, { status: 404 });
     }
@@ -77,10 +78,9 @@ export async function POST(req: Request) {
 
     // Instant fulfillment for FREE passes (skip payment gateway)
     if (totalNgn === 0) {
-      db.prepare(
+      await db.run(
         `INSERT INTO orders (reference, user_id, buyer_name, buyer_email, buyer_phone, event_id, tier_id, quantity, unit_price_ngn, service_fee_ngn, total_ngn, currency, payment_status, payment_channel, paystack_access_code)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 'NGN', 'pending', 'free_pass', '')`
-      ).run(
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 'NGN', 'pending', 'free_pass', '')`,
         reference,
         user?.id ?? null,
         buyerName,
@@ -91,7 +91,7 @@ export async function POST(req: Request) {
         quantity
       );
 
-      fulfillPaidOrder(reference, "free_pass", {
+      await fulfillPaidOrder(reference, "free_pass", {
         event: "free_pass.issued",
         data: { reference, amount: 0, currency: "NGN", channel: "free_pass" },
       });
@@ -123,10 +123,9 @@ export async function POST(req: Request) {
       },
     });
 
-    db.prepare(
+    await db.run(
       `INSERT INTO orders (reference, user_id, buyer_name, buyer_email, buyer_phone, event_id, tier_id, quantity, unit_price_ngn, service_fee_ngn, total_ngn, currency, payment_status, payment_channel, paystack_access_code)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NGN', 'pending', ?, ?)`
-    ).run(
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NGN', 'pending', ?, ?)`,
       reference,
       user?.id ?? null,
       buyerName,

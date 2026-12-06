@@ -9,65 +9,60 @@ export async function GET() {
       return NextResponse.json({ error: "Organizer access required." }, { status: 403 });
     }
 
-    const db = getDb();
+    const db = await getDb();
     const isAdmin = user.role === "admin";
 
     const events = toPlainArray<Record<string, unknown>>(
       isAdmin
-        ? db
-            .prepare(
-              `SELECT e.*,
-                      (SELECT COALESCE(SUM(quantity_total), 0) FROM ticket_tiers WHERE event_id = e.id) as total_capacity,
-                      (SELECT COALESCE(SUM(quantity_sold), 0) FROM ticket_tiers WHERE event_id = e.id) as total_sold,
-                      (SELECT COALESCE(SUM(quantity_sold * price_ngn), 0) FROM ticket_tiers WHERE event_id = e.id) as gross_revenue_ngn
-               FROM events e
-               ORDER BY e.created_at DESC`
-            )
-            .all()
-        : db
-            .prepare(
-              `SELECT e.*,
-                      (SELECT COALESCE(SUM(quantity_total), 0) FROM ticket_tiers WHERE event_id = e.id) as total_capacity,
-                      (SELECT COALESCE(SUM(quantity_sold), 0) FROM ticket_tiers WHERE event_id = e.id) as total_sold,
-                      (SELECT COALESCE(SUM(quantity_sold * price_ngn), 0) FROM ticket_tiers WHERE event_id = e.id) as gross_revenue_ngn
-               FROM events e
-               WHERE e.organizer_id = ?
-               ORDER BY e.created_at DESC`
-            )
-            .all(user.id)
+        ? await db.all(
+            `SELECT e.*,
+                    (SELECT COALESCE(SUM(quantity_total), 0) FROM ticket_tiers WHERE event_id = e.id) as total_capacity,
+                    (SELECT COALESCE(SUM(quantity_sold), 0) FROM ticket_tiers WHERE event_id = e.id) as total_sold,
+                    (SELECT COALESCE(SUM(quantity_sold * price_ngn), 0) FROM ticket_tiers WHERE event_id = e.id) as gross_revenue_ngn
+             FROM events e
+             ORDER BY e.created_at DESC`
+          )
+        : await db.all(
+            `SELECT e.*,
+                    (SELECT COALESCE(SUM(quantity_total), 0) FROM ticket_tiers WHERE event_id = e.id) as total_capacity,
+                    (SELECT COALESCE(SUM(quantity_sold), 0) FROM ticket_tiers WHERE event_id = e.id) as total_sold,
+                    (SELECT COALESCE(SUM(quantity_sold * price_ngn), 0) FROM ticket_tiers WHERE event_id = e.id) as gross_revenue_ngn
+             FROM events e
+             WHERE e.organizer_id = ?
+             ORDER BY e.created_at DESC`,
+            user.id
+          )
     );
 
     const attendees = toPlainArray<Record<string, unknown>>(
       isAdmin
-        ? db
-            .prepare(
-              `SELECT t.id, t.ticket_code, t.holder_name, t.holder_email, t.checked_in, t.checked_in_at, t.created_at,
-                      e.title as event_title, tt.name as tier_name, tt.price_ngn
-               FROM tickets t
-               JOIN events e ON e.id = t.event_id
-               JOIN ticket_tiers tt ON tt.id = t.tier_id
-               ORDER BY t.created_at DESC
-               LIMIT 100`
-            )
-            .all()
-        : db
-            .prepare(
-              `SELECT t.id, t.ticket_code, t.holder_name, t.holder_email, t.checked_in, t.checked_in_at, t.created_at,
-                      e.title as event_title, tt.name as tier_name, tt.price_ngn
-               FROM tickets t
-               JOIN events e ON e.id = t.event_id
-               JOIN ticket_tiers tt ON tt.id = t.tier_id
-               WHERE e.organizer_id = ?
-               ORDER BY t.created_at DESC
-               LIMIT 100`
-            )
-            .all(user.id)
+        ? await db.all(
+            `SELECT t.id, t.ticket_code, t.holder_name, t.holder_email, t.checked_in, t.checked_in_at, t.created_at,
+                    e.title as event_title, tt.name as tier_name, tt.price_ngn
+             FROM tickets t
+             JOIN events e ON e.id = t.event_id
+             JOIN ticket_tiers tt ON tt.id = t.tier_id
+             ORDER BY t.created_at DESC
+             LIMIT 100`
+          )
+        : await db.all(
+            `SELECT t.id, t.ticket_code, t.holder_name, t.holder_email, t.checked_in, t.checked_in_at, t.created_at,
+                    e.title as event_title, tt.name as tier_name, tt.price_ngn
+             FROM tickets t
+             JOIN events e ON e.id = t.event_id
+             JOIN ticket_tiers tt ON tt.id = t.tier_id
+             WHERE e.organizer_id = ?
+             ORDER BY t.created_at DESC
+             LIMIT 100`,
+            user.id
+          )
     );
 
     const payouts = toPlainArray<Record<string, unknown>>(
-      db
-        .prepare("SELECT * FROM payouts WHERE organizer_id = ? ORDER BY created_at DESC")
-        .all(user.id)
+      await db.all(
+        "SELECT * FROM payouts WHERE organizer_id = ? ORDER BY created_at DESC",
+        user.id
+      )
     );
 
     const grossRevenue = events.reduce((sum, e) => sum + Number(e.gross_revenue_ngn || 0), 0);

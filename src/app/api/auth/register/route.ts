@@ -39,10 +39,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const db = getDb();
-    const existing = db
-      .prepare("SELECT id FROM users WHERE LOWER(email) = ?")
-      .get(email);
+    const db = await getDb();
+    const existing = await db.first(
+      "SELECT id FROM users WHERE LOWER(email) = ?",
+      email
+    );
     if (existing) {
       return NextResponse.json(
         { error: "An account with this email already exists. Try signing in." },
@@ -52,22 +53,29 @@ export async function POST(req: Request) {
 
     const hash = bcrypt.hashSync(password, 10);
     const verified = assignedRole === "user" ? 1 : 0;
-    const res = db
-      .prepare(
-        `INSERT INTO users (name, email, password_hash, role, phone, organization_name, verified)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(name, email, hash, assignedRole, phone, organizationName, verified);
+    const res = await db.run(
+      `INSERT INTO users (name, email, password_hash, role, phone, organization_name, verified)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      name,
+      email,
+      hash,
+      assignedRole,
+      phone,
+      organizationName,
+      verified
+    );
 
     const userId = Number(res.lastInsertRowid);
 
     if (assignedRole === "user") {
       // Link any previous guest orders/tickets matching this email
-      db.prepare("UPDATE orders SET user_id = ? WHERE LOWER(buyer_email) = ? AND user_id IS NULL").run(
+      await db.run(
+        "UPDATE orders SET user_id = ? WHERE LOWER(buyer_email) = ? AND user_id IS NULL",
         userId,
         email
       );
-      db.prepare("UPDATE tickets SET user_id = ? WHERE LOWER(holder_email) = ? AND user_id IS NULL").run(
+      await db.run(
+        "UPDATE tickets SET user_id = ? WHERE LOWER(holder_email) = ? AND user_id IS NULL",
         userId,
         email
       );

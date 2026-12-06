@@ -136,15 +136,16 @@ export interface FulfilledOrderResult {
   alreadyFulfilled: boolean;
 }
 
-export function fulfillPaidOrder(
+export async function fulfillPaidOrder(
   reference: string,
   channel: string,
   webhookPayload?: Record<string, unknown>
-): FulfilledOrderResult {
-  const db = getDb();
-  const orderRow = db
-    .prepare("SELECT * FROM orders WHERE reference = ?")
-    .get(reference);
+): Promise<FulfilledOrderResult> {
+  const db = await getDb();
+  const orderRow = await db.first<Record<string, unknown>>(
+    "SELECT * FROM orders WHERE reference = ?",
+    reference
+  );
   if (!orderRow) {
     throw new Error("Order not found for Paystack reference");
   }
@@ -152,96 +153,97 @@ export function fulfillPaidOrder(
 
   if (order.payment_status === "paid") {
     const existingTickets = toPlainArray<Record<string, unknown>>(
-      db.prepare("SELECT * FROM tickets WHERE order_id = ?").all(Number(order.id))
+      await db.all("SELECT * FROM tickets WHERE order_id = ?", Number(order.id))
     );
     return { order, tickets: existingTickets, alreadyFulfilled: true };
   }
 
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    // Re-check inside transaction for strict idempotency
-    const freshOrder = toPlain<Record<string, unknown>>(
-      db.prepare("SELECT * FROM orders WHERE id = ?").get(Number(order.id))
+  const qty = Number(order.quantity);
+
+  // Atomically mark order as paid only if not already paid (strict idempotency)
+  const claimOrder = await db.run(
+    `UPDATE orders
+     SET payment_status = 'paid',
+         payment_channel = ?,
+         paid_at = datetime('now')
+     WHERE id = ? AND payment_status != 'paid'`,
+    channel || "card",
+    Number(order.id)
+  );
+
+  if (claimOrder.changes === 0) {
+    const freshOrder =
+      (await db.first<Record<string, unknown>>(
+        "SELECT * FROM orders WHERE id = ?",
+        Number(order.id)
+      )) || order;
+    const existingTickets = toPlainArray<Record<string, unknown>>(
+      await db.all("SELECT * FROM tickets WHERE order_id = ?", Number(order.id))
     );
-    if (freshOrder.payment_status === "paid") {
-      db.exec("COMMIT");
-      const existingTickets = toPlainArray<Record<string, unknown>>(
-        db.prepare("SELECT * FROM tickets WHERE order_id = ?").all(Number(order.id))
-      );
-      return { order: freshOrder, tickets: existingTickets, alreadyFulfilled: true };
-    }
-
-    const tier = toPlain<{ quantity_total: number; quantity_sold: number }>(
-      db
-        .prepare("SELECT quantity_total, quantity_sold FROM ticket_tiers WHERE id = ?")
-        .get(Number(order.tier_id))
-    );
-
-    const qty = Number(order.quantity);
-    if (!tier || tier.quantity_sold + qty > tier.quantity_total) {
-      throw new Error("Insufficient ticket inventory remaining for this tier");
-    }
-
-    db.prepare(
-      "UPDATE ticket_tiers SET quantity_sold = quantity_sold + ? WHERE id = ?"
-    ).run(qty, Number(order.tier_id));
-
-    db.prepare(
-      `UPDATE orders
-       SET payment_status = 'paid',
-           payment_channel = ?,
-           paid_at = datetime('now')
-       WHERE id = ?`
-    ).run(channel || "card", Number(order.id));
-
-    const insertTicket = db.prepare(`
-      INSERT INTO tickets (ticket_code, order_id, event_id, tier_id, user_id, holder_name, holder_email)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    for (let i = 0; i < qty; i++) {
-      const holderName =
-        i === 0
-          ? String(order.buyer_name)
-          : `${String(order.buyer_name)} (Guest +${i})`;
-      insertTicket.run(
-        generateTicketCode(),
-        Number(order.id),
-        Number(order.event_id),
-        Number(order.tier_id),
-        order.user_id ? Number(order.user_id) : null,
-        holderName,
-        String(order.buyer_email)
-      );
-    }
-
-    // Record automated Paystack webhook audit trail
-    const payload = webhookPayload || {
-      event: "charge.success",
-      data: {
-        reference,
-        amount: Number(order.total_ngn) * 100,
-        currency: "NGN",
-        channel,
-        customer: { email: order.buyer_email },
-      },
-    };
-    db.prepare(
-      `INSERT INTO paystack_webhooks (event_type, reference, payload_json, verified, processed)
-       VALUES ('charge.success', ?, ?, 1, 1)`
-    ).run(reference, JSON.stringify(payload));
-
-    db.exec("COMMIT");
-
-    const updatedOrder = toPlain<Record<string, unknown>>(
-      db.prepare("SELECT * FROM orders WHERE id = ?").get(Number(order.id))
-    );
-    const tickets = toPlainArray<Record<string, unknown>>(
-      db.prepare("SELECT * FROM tickets WHERE order_id = ?").all(Number(order.id))
-    );
-    return { order: updatedOrder, tickets, alreadyFulfilled: false };
-  } catch (err) {
-    db.exec("ROLLBACK");
-    throw err;
+    return { order: freshOrder, tickets: existingTickets, alreadyFulfilled: true };
   }
+
+  // Atomically reserve inventory
+  const reserve = await db.run(
+    `UPDATE ticket_tiers
+     SET quantity_sold = quantity_sold + ?
+     WHERE id = ? AND quantity_sold + ? <= quantity_total`,
+    qty,
+    Number(order.tier_id),
+    qty
+  );
+
+  if (reserve.changes === 0) {
+    await db.run(
+      "UPDATE orders SET payment_status = 'pending', paid_at = NULL WHERE id = ?",
+      Number(order.id)
+    );
+    throw new Error("Insufficient ticket inventory remaining for this tier");
+  }
+
+  for (let i = 0; i < qty; i++) {
+    const holderName =
+      i === 0
+        ? String(order.buyer_name)
+        : `${String(order.buyer_name)} (Guest +${i})`;
+    await db.run(
+      `INSERT INTO tickets (ticket_code, order_id, event_id, tier_id, user_id, holder_name, holder_email)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      generateTicketCode(),
+      Number(order.id),
+      Number(order.event_id),
+      Number(order.tier_id),
+      order.user_id ? Number(order.user_id) : null,
+      holderName,
+      String(order.buyer_email)
+    );
+  }
+
+  // Record automated Paystack webhook audit trail
+  const payload = webhookPayload || {
+    event: "charge.success",
+    data: {
+      reference,
+      amount: Number(order.total_ngn) * 100,
+      currency: "NGN",
+      channel,
+      customer: { email: order.buyer_email },
+    },
+  };
+  await db.run(
+    `INSERT INTO paystack_webhooks (event_type, reference, payload_json, verified, processed)
+     VALUES ('charge.success', ?, ?, 1, 1)`,
+    reference,
+    JSON.stringify(payload)
+  );
+
+  const updatedOrder =
+    (await db.first<Record<string, unknown>>(
+      "SELECT * FROM orders WHERE id = ?",
+      Number(order.id)
+    )) || order;
+  const tickets = toPlainArray<Record<string, unknown>>(
+    await db.all("SELECT * FROM tickets WHERE order_id = ?", Number(order.id))
+  );
+  return { order: updatedOrder, tickets, alreadyFulfilled: false };
 }

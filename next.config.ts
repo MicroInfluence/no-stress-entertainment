@@ -1,5 +1,6 @@
 import os from "node:os";
 import type { NextConfig } from "next";
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 function getLocalLanIps(): string[] {
   const ips = new Set<string>(["127.0.0.1", "192.168.3.10"]);
@@ -19,7 +20,6 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
-  serverExternalPackages: ["node:sqlite"],
   allowedDevOrigins: [
     "localhost",
     "*.localhost",
@@ -32,3 +32,7 @@ const nextConfig: NextConfig = {
 };
 
 export default nextConfig;
+
+if (process.env.NODE_ENV === "development") {
+  initOpenNextCloudflareForDev();
+}

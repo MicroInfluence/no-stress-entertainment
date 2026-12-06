@@ -19,11 +19,17 @@ export async function POST(req: Request) {
       );
     }
 
-    const db = getDb();
-    db.prepare(
+    const db = await getDb();
+    await db.run(
       `INSERT INTO contact_messages (name, email, phone, channel, subject, message, status)
-       VALUES (?, ?, ?, ?, ?, ?, 'unread')`
-    ).run(name, email, phone, channel, subject, message);
+       VALUES (?, ?, ?, ?, ?, ?, 'unread')`,
+      name,
+      email,
+      phone,
+      channel,
+      subject,
+      message
+    );
 
     return NextResponse.json(
       {
@@ -54,8 +60,9 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Message id required." }, { status: 400 });
     }
 
-    const db = getDb();
-    db.prepare("UPDATE contact_messages SET status = ?, admin_note = ? WHERE id = ?").run(
+    const db = await getDb();
+    await db.run(
+      "UPDATE contact_messages SET status = ?, admin_note = ? WHERE id = ?",
       status,
       adminNote,
       id

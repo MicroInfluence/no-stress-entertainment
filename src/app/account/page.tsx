@@ -157,7 +157,7 @@ export default function AccountPage() {
               Your Tickets, Receipts &amp; Saved Nights
             </h1>
             <p style={{ color: "var(--nse-muted-dark)", marginTop: 8, maxWidth: 600 }}>
-              Sign in or create an account to view all scannable QR tickets, order receipts, and saved events—or pull a guest order instantly below.
+              Sign in or create an account to view all scannable QR tickets, order receipts, and saved events, or pull a guest order instantly below.
             </p>
           </div>
         </section>

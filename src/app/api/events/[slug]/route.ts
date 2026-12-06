@@ -8,17 +8,16 @@ export async function GET(
 ) {
   try {
     const { slug } = await context.params;
-    const db = getDb();
+    const db = await getDb();
     const user = await getCurrentUser();
 
-    const row = db
-      .prepare(
-        `SELECT e.*, u.name as organizer_name, u.organization_name, u.verified as organizer_verified, u.paystack_subaccount_code
-         FROM events e
-         JOIN users u ON u.id = e.organizer_id
-         WHERE e.slug = ?`
-      )
-      .get(slug);
+    const row = await db.first(
+      `SELECT e.*, u.name as organizer_name, u.organization_name, u.verified as organizer_verified, u.paystack_subaccount_code
+       FROM events e
+       JOIN users u ON u.id = e.organizer_id
+       WHERE e.slug = ?`,
+      slug
+    );
 
     if (!row) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
@@ -26,9 +25,10 @@ export async function GET(
 
     const ev = toPlain<Record<string, unknown>>(row);
     const tiers = toPlainArray<Record<string, unknown>>(
-      db
-        .prepare("SELECT * FROM ticket_tiers WHERE event_id = ? ORDER BY price_ngn ASC")
-        .all(Number(ev.id))
+      await db.all(
+        "SELECT * FROM ticket_tiers WHERE event_id = ? ORDER BY price_ngn ASC",
+        Number(ev.id)
+      )
     ).map((t) => ({
       ...t,
       perks: parseArr(t.perks_json),
@@ -37,9 +37,11 @@ export async function GET(
 
     let saved = false;
     if (user) {
-      const s = db
-        .prepare("SELECT 1 FROM saved_events WHERE user_id = ? AND event_id = ?")
-        .get(user.id, Number(ev.id));
+      const s = await db.first(
+        "SELECT 1 FROM saved_events WHERE user_id = ? AND event_id = ?",
+        user.id,
+        Number(ev.id)
+      );
       saved = Boolean(s);
     }
 
@@ -68,8 +70,8 @@ export async function PATCH(
     }
 
     const { slug } = await context.params;
-    const db = getDb();
-    const existingRow = db.prepare("SELECT * FROM events WHERE slug = ?").get(slug);
+    const db = await getDb();
+    const existingRow = await db.first("SELECT * FROM events WHERE slug = ?", slug);
     if (!existingRow) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
     }
@@ -93,7 +95,8 @@ export async function PATCH(
             : 0
           : existing.featured;
 
-      db.prepare("UPDATE events SET status = ?, featured = ? WHERE id = ?").run(
+      await db.run(
+        "UPDATE events SET status = ?, featured = ? WHERE id = ?",
         nextStatus,
         nextFeatured,
         existing.id
@@ -101,14 +104,13 @@ export async function PATCH(
     }
 
     if (body.title || body.venue || body.description) {
-      db.prepare(
+      await db.run(
         `UPDATE events
          SET title = COALESCE(?, title),
              tagline = COALESCE(?, tagline),
              venue = COALESCE(?, venue),
              description = COALESCE(?, description)
-         WHERE id = ?`
-      ).run(
+         WHERE id = ?`,
         body.title ?? null,
         body.tagline ?? null,
         body.venue ?? null,

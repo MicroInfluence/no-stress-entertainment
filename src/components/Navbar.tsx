@@ -76,7 +76,7 @@ export function Navbar() {
     );
   }
 
-  // Main Public Storefront Navigation (Visitors Only — no Organizer or Admin links)
+  // Main Public Storefront Navigation (Visitors Only: no Organizer or Admin links)
   const links = [
     { href: "/", label: "Home" },
     { href: "/discover", label: "Discover" },

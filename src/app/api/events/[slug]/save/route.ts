@@ -12,22 +12,24 @@ export async function POST(
   }
 
   const { slug } = await context.params;
-  const db = getDb();
-  const evRow = db.prepare("SELECT id FROM events WHERE slug = ?").get(slug);
+  const db = await getDb();
+  const evRow = await db.first("SELECT id FROM events WHERE slug = ?", slug);
   if (!evRow) {
     return NextResponse.json({ error: "Event not found." }, { status: 404 });
   }
   const ev = toPlain<{ id: number }>(evRow);
 
-  const existing = db
-    .prepare("SELECT 1 FROM saved_events WHERE user_id = ? AND event_id = ?")
-    .get(user.id, ev.id);
+  const existing = await db.first(
+    "SELECT 1 FROM saved_events WHERE user_id = ? AND event_id = ?",
+    user.id,
+    ev.id
+  );
 
   if (existing) {
-    db.prepare("DELETE FROM saved_events WHERE user_id = ? AND event_id = ?").run(user.id, ev.id);
+    await db.run("DELETE FROM saved_events WHERE user_id = ? AND event_id = ?", user.id, ev.id);
     return NextResponse.json({ saved: false });
   }
 
-  db.prepare("INSERT INTO saved_events (user_id, event_id) VALUES (?, ?)").run(user.id, ev.id);
+  await db.run("INSERT INTO saved_events (user_id, event_id) VALUES (?, ?)", user.id, ev.id);
   return NextResponse.json({ saved: true });
 }

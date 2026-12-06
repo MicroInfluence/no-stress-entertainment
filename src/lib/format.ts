@@ -5,7 +5,7 @@ export function formatNaira(amount: number): string {
 
 export function calculateServiceFee(subtotalNgn: number): number {
   if (subtotalNgn <= 0) return 0;
-  // Transparent 5% service fee capped at ₦5,000 — true No Stress pricing
+  // Transparent 5% service fee capped at ₦5,000 for true No Stress pricing
   return Math.min(Math.round(subtotalNgn * 0.05), 5000);
 }
 

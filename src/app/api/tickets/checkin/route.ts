@@ -29,16 +29,15 @@ export async function POST(req: Request) {
       }
     }
 
-    const db = getDb();
-    const row = db
-      .prepare(
-        `SELECT t.*, e.title as event_title, e.organizer_id, e.venue, tt.name as tier_name
-         FROM tickets t
-         JOIN events e ON e.id = t.event_id
-         JOIN ticket_tiers tt ON tt.id = t.tier_id
-         WHERE UPPER(t.ticket_code) = ?`
-      )
-      .get(ticketCode);
+    const db = await getDb();
+    const row = await db.first(
+      `SELECT t.*, e.title as event_title, e.organizer_id, e.venue, tt.name as tier_name
+       FROM tickets t
+       JOIN events e ON e.id = t.event_id
+       JOIN ticket_tiers tt ON tt.id = t.tier_id
+       WHERE UPPER(t.ticket_code) = ?`,
+      ticketCode
+    );
 
     if (!row) {
       return NextResponse.json(
@@ -77,7 +76,8 @@ export async function POST(req: Request) {
     }
 
     const nowIso = new Date().toISOString();
-    db.prepare("UPDATE tickets SET checked_in = 1, checked_in_at = ? WHERE id = ?").run(
+    await db.run(
+      "UPDATE tickets SET checked_in = 1, checked_in_at = ? WHERE id = ?",
       nowIso,
       ticket.id
     );

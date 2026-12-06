@@ -235,7 +235,7 @@ export default function EventDetailPage({
                   {event.tagline}
                 </p>
                 <div style={{ marginTop: 18, fontSize: 13, color: "#dce6f7", fontWeight: 600 }}>
-                  {event.venue} — {event.address || `${event.venue}, ${event.city}`}
+                  {event.venue} · {event.address || `${event.venue}, ${event.city}`}
                 </div>
               </div>
 

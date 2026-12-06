@@ -10,65 +10,59 @@ export async function GET() {
       return NextResponse.json({ error: "Admin privileges required." }, { status: 403 });
     }
 
-    const db = getDb();
+    const db = await getDb();
 
     const events = toPlainArray<Record<string, unknown>>(
-      db
-        .prepare(
-          `SELECT e.*, u.name as organizer_name, u.organization_name,
-                  (SELECT COALESCE(SUM(quantity_sold), 0) FROM ticket_tiers WHERE event_id = e.id) as total_sold,
-                  (SELECT COALESCE(SUM(quantity_total), 0) FROM ticket_tiers WHERE event_id = e.id) as total_capacity,
-                  (SELECT COALESCE(SUM(quantity_sold * price_ngn), 0) FROM ticket_tiers WHERE event_id = e.id) as gross_revenue_ngn
-           FROM events e
-           JOIN users u ON u.id = e.organizer_id
-           ORDER BY e.created_at DESC`
-        )
-        .all()
+      await db.all(
+        `SELECT e.*, u.name as organizer_name, u.organization_name,
+                (SELECT COALESCE(SUM(quantity_sold), 0) FROM ticket_tiers WHERE event_id = e.id) as total_sold,
+                (SELECT COALESCE(SUM(quantity_total), 0) FROM ticket_tiers WHERE event_id = e.id) as total_capacity,
+                (SELECT COALESCE(SUM(quantity_sold * price_ngn), 0) FROM ticket_tiers WHERE event_id = e.id) as gross_revenue_ngn
+         FROM events e
+         JOIN users u ON u.id = e.organizer_id
+         ORDER BY e.created_at DESC`
+      )
     );
 
     const organizers = toPlainArray<Record<string, unknown>>(
-      db
-        .prepare(
-          `SELECT id, name, email, phone, organization_name, verified, paystack_subaccount_code, bank_name, created_at,
-                  (SELECT COUNT(*) FROM events WHERE organizer_id = users.id) as event_count
-           FROM users
-           WHERE role = 'organizer'
-           ORDER BY created_at DESC`
-        )
-        .all()
+      await db.all(
+        `SELECT id, name, email, phone, organization_name, verified, paystack_subaccount_code, bank_name, created_at,
+                (SELECT COUNT(*) FROM events WHERE organizer_id = users.id) as event_count
+         FROM users
+         WHERE role = 'organizer'
+         ORDER BY created_at DESC`
+      )
     );
 
     const orders = toPlainArray<Record<string, unknown>>(
-      db
-        .prepare(
-          `SELECT o.*, e.title as event_title, tt.name as tier_name
-           FROM orders o
-           JOIN events e ON e.id = o.event_id
-           JOIN ticket_tiers tt ON tt.id = o.tier_id
-           ORDER BY o.created_at DESC
-           LIMIT 50`
-        )
-        .all()
+      await db.all(
+        `SELECT o.*, e.title as event_title, tt.name as tier_name
+         FROM orders o
+         JOIN events e ON e.id = o.event_id
+         JOIN ticket_tiers tt ON tt.id = o.tier_id
+         ORDER BY o.created_at DESC
+         LIMIT 50`
+      )
     );
 
     const webhooks = toPlainArray<Record<string, unknown>>(
-      db.prepare("SELECT * FROM paystack_webhooks ORDER BY received_at DESC LIMIT 30").all()
+      await db.all("SELECT * FROM paystack_webhooks ORDER BY received_at DESC LIMIT 30")
     );
 
     const subscribers = toPlainArray<Record<string, unknown>>(
-      db.prepare("SELECT * FROM newsletter_subscribers ORDER BY created_at DESC").all()
+      await db.all("SELECT * FROM newsletter_subscribers ORDER BY created_at DESC")
     );
 
     const campaigns = toPlainArray<Record<string, unknown>>(
-      db.prepare("SELECT * FROM newsletter_campaigns ORDER BY sent_at DESC").all()
+      await db.all("SELECT * FROM newsletter_campaigns ORDER BY sent_at DESC")
     );
 
     const messages = toPlainArray<Record<string, unknown>>(
-      db.prepare("SELECT * FROM contact_messages ORDER BY created_at DESC").all()
+      await db.all("SELECT * FROM contact_messages ORDER BY created_at DESC")
     );
 
-    const userCount = (db.prepare("SELECT COUNT(*) as c FROM users").get() as { c: number }).c;
-    const ticketCount = (db.prepare("SELECT COUNT(*) as c FROM tickets").get() as { c: number }).c;
+    const userCount = Number(((await db.first<{ c: number }>("SELECT COUNT(*) as c FROM users"))?.c) ?? 0);
+    const ticketCount = Number(((await db.first<{ c: number }>("SELECT COUNT(*) as c FROM tickets"))?.c) ?? 0);
 
     const catalogGmv = events.reduce((s, e) => s + Number(e.gross_revenue_ngn || 0), 0);
     const paidOrderFees = orders
@@ -113,8 +107,9 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: "organizer_id required." }, { status: 400 });
   }
 
-  const db = getDb();
-  db.prepare("UPDATE users SET verified = ? WHERE id = ? AND role = 'organizer'").run(
+  const db = await getDb();
+  await db.run(
+    "UPDATE users SET verified = ? WHERE id = ? AND role = 'organizer'",
     verified,
     organizerId
   );

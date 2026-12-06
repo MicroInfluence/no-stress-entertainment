@@ -17,10 +17,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const db = getDb();
-    const row = db
-      .prepare("SELECT * FROM users WHERE LOWER(email) = ?")
-      .get(email);
+    const db = await getDb();
+    const row = await db.first(
+      "SELECT * FROM users WHERE LOWER(email) = ?",
+      email
+    );
 
     if (!row) {
       return NextResponse.json(

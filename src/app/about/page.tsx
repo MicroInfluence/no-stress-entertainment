@@ -12,7 +12,7 @@ const FAQS = [
   },
   {
     q: "What if I bought tickets without creating an account?",
-    a: "Visit the My Tickets page and use Guest Order Lookup with the email and order reference from checkout—or create a free account with that same email and all past orders link automatically.",
+    a: "Visit the My Tickets page and use Guest Order Lookup with the email and order reference from checkout, or create a free account with that same email and all past orders link automatically.",
   },
   {
     q: "Can someone reuse a screenshot of my QR code?",
@@ -192,7 +192,7 @@ export default function AboutPage() {
               <div className="step-num">01</div>
               <h3 style={{ fontSize: 19, marginBottom: 8 }}>Discover &amp; Pick Your Tier</h3>
               <p style={{ fontSize: 14, color: "var(--nse-slate)", lineHeight: 1.65 }}>
-                Filter upcoming events on the Discover page by vibe, city, or price—or spin Vibe Roulette. Compare clear ticket tiers from General Entry to VIP Tables with live remaining inventory.
+                Filter upcoming events on the Discover page by vibe, city, or price, or spin Vibe Roulette. Compare clear ticket tiers from General Entry to VIP Tables with live remaining inventory.
               </p>
             </div>
 
@@ -208,7 +208,7 @@ export default function AboutPage() {
               <div className="step-num">03</div>
               <h3 style={{ fontSize: 19, marginBottom: 8 }}>Flash Your QR Pass at the Gate</h3>
               <p style={{ fontSize: 14, color: "var(--nse-slate)", lineHeight: 1.65 }}>
-                Each ticket gets a unique serialized code (<code className="mono">NSE-XXXX-XXXX</code>) and scannable QR pass stored in your My Tickets wallet. Gate staff verify it once in seconds—blocking duplicate screenshots and keeping queues moving.
+                Each ticket gets a unique serialized code (<code className="mono">NSE-XXXX-XXXX</code>) and scannable QR pass stored in your My Tickets wallet. Gate staff verify it once in seconds, blocking duplicate screenshots and keeping queues moving.
               </p>
             </div>
           </div>

@@ -24,15 +24,17 @@ export async function POST(req: Request) {
     const channel =
       remote.raw.mode === "sandbox" ? selectedChannel : remote.channel;
 
-    const fulfilled = fulfillPaidOrder(reference, channel, remote.raw);
+    const fulfilled = await fulfillPaidOrder(reference, channel, remote.raw);
 
-    const db = getDb();
-    const eventRow = db
-      .prepare("SELECT title, slug, venue, city, event_date, doors_open, cover_image FROM events WHERE id = ?")
-      .get(Number(fulfilled.order.event_id));
-    const tierRow = db
-      .prepare("SELECT name, price_ngn FROM ticket_tiers WHERE id = ?")
-      .get(Number(fulfilled.order.tier_id));
+    const db = await getDb();
+    const eventRow = await db.first(
+      "SELECT title, slug, venue, city, event_date, doors_open, cover_image FROM events WHERE id = ?",
+      Number(fulfilled.order.event_id)
+    );
+    const tierRow = await db.first(
+      "SELECT name, price_ngn FROM ticket_tiers WHERE id = ?",
+      Number(fulfilled.order.tier_id)
+    );
 
     const eventInfo = toPlain<Record<string, unknown>>(eventRow);
     const tierInfo = toPlain<Record<string, unknown>>(tierRow);

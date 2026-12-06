@@ -47,7 +47,7 @@ export function AuthModal() {
       pushToast(
         mode === "login"
           ? `Welcome back, ${data.user.name}.`
-          : `Account created — welcome to No Stress Entertainment, ${data.user.name}.`
+          : `Account created. Welcome to No Stress Entertainment, ${data.user.name}.`
       );
     } catch {
       setError("Network error. Please try again.");

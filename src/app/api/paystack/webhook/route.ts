@@ -23,15 +23,18 @@ export async function POST(req: Request) {
     const reference = payload.data?.reference || "";
 
     if (eventType === "charge.success" && reference) {
-      fulfillPaidOrder(reference, payload.data?.channel || "paystack_webhook", payload);
+      await fulfillPaidOrder(reference, payload.data?.channel || "paystack_webhook", payload);
       return NextResponse.json({ received: true, processed: true });
     }
 
-    const db = getDb();
-    db.prepare(
+    const db = await getDb();
+    await db.run(
       `INSERT INTO paystack_webhooks (event_type, reference, payload_json, verified, processed)
-       VALUES (?, ?, ?, 1, 0)`
-    ).run(eventType, reference || "N/A", rawBody);
+       VALUES (?, ?, ?, 1, 0)`,
+      eventType,
+      reference || "N/A",
+      rawBody
+    );
 
     return NextResponse.json({ received: true, processed: false });
   } catch (error) {

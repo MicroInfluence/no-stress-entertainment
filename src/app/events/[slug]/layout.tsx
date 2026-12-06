@@ -23,20 +23,19 @@ interface EventSeoRow {
   remaining: number | null;
 }
 
-function getEventForSeo(slug: string): EventSeoRow | null {
+async function getEventForSeo(slug: string): Promise<EventSeoRow | null> {
   try {
-    const db = getDb();
-    const row = db
-      .prepare(
-        `SELECT e.id, e.slug, e.title, e.tagline, e.description, e.vibe, e.city, e.venue, e.address,
-                e.event_date, e.cover_image, u.name as organizer_name, u.organization_name,
-                (SELECT MIN(price_ngn) FROM ticket_tiers WHERE event_id = e.id) as min_price_ngn,
-                (SELECT SUM(quantity_total - quantity_sold) FROM ticket_tiers WHERE event_id = e.id) as remaining
-         FROM events e
-         JOIN users u ON u.id = e.organizer_id
-         WHERE e.slug = ? AND e.status = 'published'`
-      )
-      .get(slug);
+    const db = await getDb();
+    const row = await db.first<EventSeoRow>(
+      `SELECT e.id, e.slug, e.title, e.tagline, e.description, e.vibe, e.city, e.venue, e.address,
+              e.event_date, e.cover_image, u.name as organizer_name, u.organization_name,
+              (SELECT MIN(price_ngn) FROM ticket_tiers WHERE event_id = e.id) as min_price_ngn,
+              (SELECT SUM(quantity_total - quantity_sold) FROM ticket_tiers WHERE event_id = e.id) as remaining
+       FROM events e
+       JOIN users u ON u.id = e.organizer_id
+       WHERE e.slug = ? AND e.status = 'published'`,
+      slug
+    );
     return row ? toPlain<EventSeoRow>(row) : null;
   } catch {
     return null;
@@ -49,7 +48,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const ev = getEventForSeo(slug);
+  const ev = await getEventForSeo(slug);
 
   if (!ev) {
     return {
@@ -67,7 +66,7 @@ export async function generateMetadata({
     ev.min_price_ngn === null || ev.min_price_ngn === 0
       ? "FREE Entry"
       : `From ${formatNaira(ev.min_price_ngn)}`;
-  const title = `${ev.title} — ${dateText} (${ev.city})`;
+  const title = `${ev.title} | ${dateText} (${ev.city})`;
   const description = `${priceLabel} · ${ev.tagline || ev.description}`.slice(0, 160);
   const canonicalPath = `/events/${ev.slug}`;
   const coverUrl = getAbsoluteUrl(ev.cover_image || "/opengraph-image", host, proto);
@@ -87,7 +86,7 @@ export async function generateMetadata({
       images: [
         {
           url: coverUrl,
-          alt: `${ev.title} — ${SITE_NAME}`,
+          alt: `${ev.title} | ${SITE_NAME}`,
         },
       ],
     },
@@ -111,7 +110,7 @@ export default async function EventDetailLayout({
   const host = headerStore.get("x-forwarded-host") || headerStore.get("host");
   const proto = headerStore.get("x-forwarded-proto");
   const { slug } = await params;
-  const ev = getEventForSeo(slug);
+  const ev = await getEventForSeo(slug);
 
   const eventJsonLd = ev
     ? {

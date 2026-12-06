@@ -536,7 +536,7 @@ export default function AdminPage() {
                               <td>
                                 {org.name} · {org.email}
                               </td>
-                              <td className="mono">{org.paystack_subaccount_code || "—"}</td>
+                              <td className="mono">{org.paystack_subaccount_code || "-"}</td>
                               <td className="mono">{org.event_count}</td>
                               <td>
                                 <button

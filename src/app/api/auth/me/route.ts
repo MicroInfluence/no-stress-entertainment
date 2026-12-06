@@ -17,10 +17,14 @@ export async function PATCH(req: Request) {
   const phone = String(body.phone ?? user.phone).trim();
   const organizationName = String(body.organization_name ?? user.organization_name).trim();
 
-  const db = getDb();
-  db.prepare(
-    "UPDATE users SET name = ?, phone = ?, organization_name = ? WHERE id = ?"
-  ).run(name, phone, organizationName, user.id);
+  const db = await getDb();
+  await db.run(
+    "UPDATE users SET name = ?, phone = ?, organization_name = ? WHERE id = ?",
+    name,
+    phone,
+    organizationName,
+    user.id
+  );
 
   const updated = await getCurrentUser();
   return NextResponse.json({ user: updated });
