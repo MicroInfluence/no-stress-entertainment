@@ -355,6 +355,37 @@ p {
   flex-shrink: 0;
 }
 
+.brand-logo-img {
+  height: 34px;
+  width: auto;
+  max-width: 176px;
+  object-fit: contain;
+  display: block;
+}
+
+.brand-logo-img-lg {
+  height: 42px;
+  width: auto;
+  max-width: 210px;
+  object-fit: contain;
+  display: block;
+}
+
+.brand-logo-img-ticket {
+  height: 30px;
+  width: auto;
+  max-width: 152px;
+  object-fit: contain;
+  display: block;
+}
+
+.brand-portal-divider {
+  width: 1px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.2);
+  flex-shrink: 0;
+}
+
 .brand-mark {
   min-width: 44px;
   height: 38px;
@@ -492,11 +523,12 @@ p {
 
 .hero-bg {
   position: absolute;
-  inset: 0;
+  inset: -18px;
   background-size: cover;
   background-position: center;
-  opacity: 0.4;
-  transform: scale(1.03);
+  filter: blur(14px) saturate(1.1);
+  opacity: 0.34;
+  transform: scale(1.06);
 }
 
 .hero-scrim {
@@ -681,20 +713,37 @@ p {
 
 .flagship-media {
   position: relative;
-  height: 178px;
+  height: 320px;
   overflow: hidden;
+  background: #070a12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.flagship-media img {
+.flagship-media-bg {
+  position: absolute;
+  inset: -18px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(20px) brightness(0.42);
+  transform: scale(1.1);
+}
+
+.flagship-media img,
+.flagship-media-poster {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 22%;
+  object-fit: contain;
+  object-position: center;
   display: block;
 }
 
 .flagship-media-badge {
   position: absolute;
+  z-index: 2;
   top: 12px;
   left: 12px;
   background: var(--nse-blue);
@@ -866,27 +915,46 @@ p {
 
 .event-thumb {
   position: relative;
-  height: 196px;
+  aspect-ratio: 4 / 4.6;
+  min-height: 290px;
+  max-height: 390px;
+  width: 100%;
   overflow: hidden;
   background: var(--nse-black);
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.event-thumb img {
+.event-thumb-bg {
+  position: absolute;
+  inset: -18px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(20px) brightness(0.42);
+  transform: scale(1.12);
+}
+
+.event-thumb img,
+.event-thumb-poster {
+  position: relative;
+  z-index: 1;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 22%;
+  object-fit: contain;
+  object-position: center;
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   display: block;
 }
 
-.event-card:hover .event-thumb img {
-  transform: scale(1.06);
+.event-card:hover .event-thumb img,
+.event-card:hover .event-thumb-poster {
+  transform: scale(1.03);
 }
 
 .event-thumb-top {
   position: absolute;
+  z-index: 2;
   top: 12px;
   left: 12px;
   right: 12px;
@@ -1287,10 +1355,12 @@ p {
 
 .detail-hero-card-bg {
   position: absolute;
-  inset: 0;
+  inset: -24px;
   background-size: cover;
   background-position: center;
-  opacity: 0.42;
+  filter: blur(22px) saturate(1.1);
+  transform: scale(1.08);
+  opacity: 0.4;
 }
 
 .detail-hero-card-scrim {
@@ -1298,9 +1368,9 @@ p {
   inset: 0;
   background: linear-gradient(
     105deg,
-    rgba(7, 10, 18, 0.92) 0%,
-    rgba(7, 10, 18, 0.78) 58%,
-    rgba(10, 37, 99, 0.64) 100%
+    rgba(7, 10, 18, 0.9) 0%,
+    rgba(7, 10, 18, 0.76) 58%,
+    rgba(10, 37, 99, 0.62) 100%
   );
 }
 
@@ -1308,9 +1378,26 @@ p {
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: 1.35fr 0.75fr;
-  gap: 32px;
-  align-items: end;
+  grid-template-columns: 240px minmax(0, 1fr) 295px;
+  gap: 28px;
+  align-items: center;
+}
+
+.detail-hero-poster {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 18px;
+  overflow: hidden;
+  background: rgba(7, 10, 18, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.48);
+}
+
+.detail-hero-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .detail-quick-card {
@@ -2151,6 +2238,10 @@ p {
   .split-grid {
     grid-template-columns: 1fr;
   }
+  .detail-hero-poster {
+    max-width: 300px;
+    margin: 0 auto;
+  }
   .hero-float-dock {
     grid-template-columns: 1fr 1fr;
   }
@@ -2178,6 +2269,13 @@ p {
   .navbar-inner {
     height: 64px;
     gap: 10px;
+  }
+  .brand-logo-img {
+    height: 28px;
+    max-width: 146px;
+  }
+  .brand-portal-divider {
+    display: none;
   }
   .brand-text-main {
     font-size: 14px;

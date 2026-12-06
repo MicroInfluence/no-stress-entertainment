@@ -42,12 +42,13 @@ export function Footer() {
       <div className="container">
         <div className="footer-grid">
           <div>
-            <div className="brand-lockup" style={{ marginBottom: 12 }}>
-              <div className="brand-mark">NSE</div>
-              <div>
-                <span className="brand-text-main">No Stress Entertainment</span>
-                <span className="brand-text-sub">Lagos · Bayelsa</span>
-              </div>
+            <div style={{ marginBottom: 14 }}>
+              <img
+                src="/images/nse-logo.png"
+                alt="No Stress Entertainment Ltd"
+                className="brand-logo-img-lg"
+              />
+              <span className="brand-text-sub" style={{ marginTop: 6 }}>Nigeria · Live Nights, Zero Stress</span>
             </div>
             <p style={{ maxWidth: 340, lineHeight: 1.65 }}>
               Curated concerts, rooftop nights, stand-up comedy, and VIP experiences with instant QR gate passes.
@@ -68,7 +69,7 @@ export function Footer() {
             <h4>Contact &amp; Legal</h4>
             <ul className="footer-links">
               <li>hello@nostress.ng · +234 809 111 2233</li>
-              <li>Victoria Island, Lagos</li>
+              <li>Nigeria</li>
               <li><Link href="/about#contact">Contact &amp; FAQ</Link></li>
               <li><Link href="/legal#terms">Terms, Privacy &amp; Refunds</Link></li>
             </ul>

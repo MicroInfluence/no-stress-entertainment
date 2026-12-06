@@ -158,17 +158,17 @@ export function PaystackCheckoutModal({
               }}
             >
               <div className="form-group" style={{ marginBottom: 10 }}>
-                <label className="form-label">Test Card (Sandbox Mode)</label>
-                <input className="input mono" readOnly value="4084  0840  8408  4081" />
+                <label className="form-label">Card Number</label>
+                <input className="input mono" placeholder="0000 0000 0000 0000" autoComplete="cc-number" />
               </div>
               <div className="form-row-2">
                 <div>
                   <label className="form-label">Expiry</label>
-                  <input className="input mono" readOnly value="09 / 29" />
+                  <input className="input mono" placeholder="MM / YY" autoComplete="cc-exp" />
                 </div>
                 <div>
                   <label className="form-label">CVV</label>
-                  <input className="input mono" readOnly value="408" />
+                  <input className="input mono" placeholder="123" autoComplete="cc-csc" />
                 </div>
               </div>
             </div>
@@ -184,12 +184,9 @@ export function PaystackCheckoutModal({
                 fontSize: 13,
               }}
             >
-              <div style={{ fontWeight: 800, marginBottom: 4 }}>Instant Bank Transfer Account</div>
-              <div className="mono" style={{ fontSize: 18, fontWeight: 800, color: "var(--nse-blue)" }}>
-                9840 1129 04
-              </div>
+              <div style={{ fontWeight: 800, marginBottom: 4 }}>Instant Bank Transfer</div>
               <div style={{ fontSize: 12, color: "var(--nse-slate)", marginTop: 4 }}>
-                Auto-confirms in seconds once transferred.
+                A one-time transfer account will be generated when live payment keys are configured.
               </div>
             </div>
           )}
@@ -204,12 +201,9 @@ export function PaystackCheckoutModal({
                 fontSize: 13,
               }}
             >
-              <div style={{ fontWeight: 800, marginBottom: 4 }}>Dial GTBank / Access USSD String</div>
-              <div className="mono" style={{ fontSize: 17, fontWeight: 800, color: "var(--nse-blue)" }}>
-                *737*000*9482#
-              </div>
+              <div style={{ fontWeight: 800, marginBottom: 4 }}>Bank USSD Checkout</div>
               <div style={{ fontSize: 12, color: "var(--nse-slate)", marginTop: 4 }}>
-                Click confirm below once dialed on your phone.
+                Select your Nigerian bank USSD prompt once live payment keys are enabled.
               </div>
             </div>
           )}

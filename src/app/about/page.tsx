@@ -79,7 +79,7 @@ export default function AboutPage() {
             Curating Unforgettable Live Nights Without the Gate Chaos.
           </h1>
           <p style={{ color: "var(--nse-muted-dark)", marginTop: 14, maxWidth: 660, fontSize: 16, lineHeight: 1.65 }}>
-            No Stress Entertainment is a Nigerian live-events firm and digital ticketing platform connecting guests to concerts, rooftop Amapiano sessions, stand-up comedy, beachfront lounges, and VIP galas across Lagos and Bayelsa.
+            No Stress Entertainment is a Nigerian live-events firm and digital ticketing platform connecting guests to concerts, rooftop Amapiano sessions, stand-up comedy, beachfront lounges, and VIP galas across Nigeria.
           </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
             <Link href="/discover" className="btn btn-primary btn-lg">
@@ -97,10 +97,10 @@ export default function AboutPage() {
         <div className="container">
           <div className="kpi-grid" data-reveal="" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
             <div className="kpi-card dark">
-              <div className="kpi-label">Active Locations</div>
-              <div className="kpi-value">Lagos · Bayelsa</div>
+              <div className="kpi-label">Region</div>
+              <div className="kpi-value">Nigeria</div>
               <div style={{ fontSize: 12, color: "#6ba4ff", marginTop: 6 }}>
-                Curated venues &amp; flagship arenas
+                Currently booking in Lagos &amp; Bayelsa
               </div>
             </div>
             <div className="kpi-card">
@@ -266,7 +266,7 @@ export default function AboutPage() {
               <div className="eyebrow">24/7 Support &amp; VIP Desk</div>
               <h2 className="section-title">Contact &amp; Help Center</h2>
               <p className="section-sub">
-                Need help with an order, VIP table reservation, or brand partnership? Reach our Lagos HQ team directly or browse common answers below.
+                Need help with an order, VIP table reservation, or brand partnership? Reach our HQ concierge team directly or browse common answers below.
               </p>
             </div>
           </div>
@@ -385,7 +385,7 @@ export default function AboutPage() {
                     <strong style={{ color: "#fff" }}>Concierge Phone / WhatsApp:</strong> +234 809 111 2233
                   </div>
                   <div>
-                    <strong style={{ color: "#fff" }}>Office:</strong> Victoria Island, Lagos, Nigeria
+                    <strong style={{ color: "#fff" }}>Region:</strong> Nigeria (Active bookings: Lagos &amp; Bayelsa)
                   </div>
                   <div>
                     <strong style={{ color: "#fff" }}>Hours:</strong> Daily 9:00 AM – 11:00 PM WAT (24/7 on event nights)

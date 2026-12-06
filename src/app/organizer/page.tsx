@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { buildPortalUrl, getPortalDisplayDomain } from "@/lib/subdomains";
+import { NIGERIA_CITIES } from "@/lib/site";
 import {
   CURATED_COVERS,
   EVENT_VIBES,
@@ -66,7 +67,7 @@ interface OrganizerOverview {
 }
 
 export default function OrganizerPage() {
-  const { host, user, loading: authLoading, demoLogin, refreshUser, pushToast } =
+  const { host, user, loading: authLoading, refreshUser, pushToast } =
     useAuth();
 
   // Dedicated Organizer Auth Gate State
@@ -107,7 +108,7 @@ export default function OrganizerPage() {
   const [creating, setCreating] = useState(false);
 
   // QR Gate Check-In State
-  const [scanCode, setScanCode] = useState("NSE-WAVE-94K2");
+  const [scanCode, setScanCode] = useState("");
   const [scanResult, setScanResult] = useState<{
     ok: boolean;
     message: string;
@@ -391,7 +392,7 @@ export default function OrganizerPage() {
                         required
                         value={authName}
                         onChange={(e) => setAuthName(e.target.value)}
-                        placeholder="e.g. Tunde Balogun"
+                        placeholder="Your full name"
                       />
                     </div>
                     <div className="form-group">
@@ -401,7 +402,7 @@ export default function OrganizerPage() {
                         required
                         value={authOrgName}
                         onChange={(e) => setAuthOrgName(e.target.value)}
-                        placeholder="e.g. PulseLagos Live Productions"
+                        placeholder="Your organization or brand name"
                       />
                     </div>
                   </>
@@ -452,35 +453,6 @@ export default function OrganizerPage() {
                     : "Create Organizer Account"}
                 </button>
               </form>
-
-              <div
-                style={{
-                  marginTop: 20,
-                  paddingTop: 16,
-                  borderTop: "1px solid var(--nse-border-light)",
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.08em",
-                    color: "var(--nse-slate)",
-                    marginBottom: 10,
-                  }}
-                >
-                  Local Demo Organizer Account (organizer@nostress.ng)
-                </div>
-                <button
-                  type="button"
-                  onClick={() => demoLogin("organizer@nostress.ng")}
-                  className="btn btn-outline btn-sm btn-full"
-                  id="organizer-gate-demo-btn"
-                >
-                  Sign In as Demo Organizer (PulseLagos Live)
-                </button>
-              </div>
             </div>
           </div>
         </section>
@@ -734,14 +706,17 @@ export default function OrganizerPage() {
                         </select>
                       </div>
                       <div className="form-group">
-                        <label className="form-label">City</label>
+                        <label className="form-label">City / State (Nigeria)</label>
                         <select
                           className="select"
                           value={city}
                           onChange={(e) => setCity(e.target.value)}
                         >
-                          <option value="Bayelsa">Bayelsa</option>
-                          <option value="Lagos">Lagos</option>
+                          {NIGERIA_CITIES.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </div>
@@ -754,7 +729,7 @@ export default function OrganizerPage() {
                           required
                           value={venue}
                           onChange={(e) => setVenue(e.target.value)}
-                          placeholder="e.g. Five Cowries Marina Jetty"
+                          placeholder="e.g. Main Arena or Event Center"
                         />
                       </div>
                       <div className="form-group">
@@ -763,7 +738,7 @@ export default function OrganizerPage() {
                           className="input"
                           value={address}
                           onChange={(e) => setAddress(e.target.value)}
-                          placeholder="Falomo, Ikoyi, Lagos"
+                          placeholder="Street address, area, state"
                         />
                       </div>
                     </div>
@@ -966,7 +941,7 @@ export default function OrganizerPage() {
                         style={{ textTransform: "uppercase", fontWeight: 700 }}
                         value={scanCode}
                         onChange={(e) => setScanCode(e.target.value)}
-                        placeholder="NSE-WAVE-94K2"
+                        placeholder="NSE-XXXX-XXXX"
                         id="gate-checkin-input"
                       />
                       <button
@@ -1092,7 +1067,7 @@ export default function OrganizerPage() {
                           maxLength={10}
                           value={accountNumber}
                           onChange={(e) => setAccountNumber(e.target.value)}
-                          placeholder="0094827165"
+                          placeholder="0123456789"
                         />
                       </div>
                       <button type="submit" disabled={savingBank} className="btn btn-black">

@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useAuth } from "./AuthContext";
 
 export function AuthModal() {
-  const { authModalOpen, authModalMode, closeAuthModal, refreshUser, demoLogin, pushToast } =
+  const { authModalOpen, authModalMode, closeAuthModal, refreshUser, pushToast } =
     useAuth();
   const [mode, setMode] = useState<"login" | "register">(authModalMode);
   const [name, setName] = useState("");
@@ -68,12 +68,13 @@ export function AuthModal() {
             <div className="auth-split-visual-bg" />
             <div className="auth-split-visual-scrim" />
             <div className="auth-split-visual-content">
-              <div className="brand-lockup">
-                <div className="brand-mark">NSE</div>
-                <div>
-                  <span className="brand-text-main">No Stress</span>
-                  <span className="brand-text-sub">Attendee Pass Wallet</span>
-                </div>
+              <div>
+                <img
+                  src="/images/nse-logo.png"
+                  alt="No Stress Entertainment Ltd"
+                  className="brand-logo-img"
+                />
+                <span className="brand-text-sub" style={{ marginTop: 6 }}>Attendee Pass Wallet</span>
               </div>
 
               <div>
@@ -164,7 +165,7 @@ export function AuthModal() {
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Adaeze Okafor"
+                    placeholder="Your full name"
                   />
                 </div>
               )}
@@ -214,37 +215,6 @@ export function AuthModal() {
                   : "Create Account"}
               </button>
             </form>
-
-            <div
-              style={{
-                marginTop: 18,
-                paddingTop: 16,
-                borderTop: "1px solid var(--nse-border-light)",
-                display: "flex",
-                flexDirection: "column",
-                gap: 8,
-              }}
-            >
-              <div
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  textTransform: "uppercase",
-                  letterSpacing: "0.06em",
-                  color: "var(--nse-slate)",
-                }}
-              >
-                Local Demo Attendee (Password: nostress123)
-              </div>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm btn-full"
-                onClick={() => demoLogin("ada@nostress.ng")}
-                id="demo-login-visitor"
-              >
-                Sign In as Demo Attendee (Adaeze)
-              </button>
-            </div>
           </div>
         </div>
       </div>

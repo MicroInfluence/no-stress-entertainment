@@ -29,7 +29,6 @@ interface AuthContextValue {
   loading: boolean;
   refreshUser: () => Promise<void>;
   logout: () => Promise<void>;
-  demoLogin: (email: string) => Promise<boolean>;
   authModalOpen: boolean;
   authModalMode: "login" | "register";
   openAuthModal: (mode?: "login" | "register") => void;
@@ -86,26 +85,6 @@ export function AuthProvider({
     pushToast("Signed out safely.");
   }, [pushToast]);
 
-  const demoLogin = useCallback(
-    async (email: string) => {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password: "nostress123" }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        pushToast(data.error || "Could not sign in with demo account.", "error");
-        return false;
-      }
-      setUser(data.user);
-      setAuthModalOpen(false);
-      pushToast(`Signed in as ${data.user.name} (${data.user.role.toUpperCase()})`);
-      return true;
-    },
-    [pushToast]
-  );
-
   const openAuthModal = useCallback((mode: "login" | "register" = "login") => {
     setAuthModalMode(mode);
     setAuthModalOpen(true);
@@ -122,7 +101,6 @@ export function AuthProvider({
         loading,
         refreshUser,
         logout,
-        demoLogin,
         authModalOpen,
         authModalMode,
         openAuthModal,

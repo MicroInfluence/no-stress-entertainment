@@ -37,7 +37,7 @@ interface SavedEventItem {
 }
 
 export default function AccountPage() {
-  const { user, loading: authLoading, openAuthModal, demoLogin, refreshUser, pushToast } =
+  const { user, loading: authLoading, openAuthModal, refreshUser, pushToast } =
     useAuth();
 
   const [tab, setTab] = useState<"tickets" | "orders" | "saved" | "profile">("tickets");
@@ -176,31 +176,22 @@ export default function AccountPage() {
                   </p>
                 </div>
 
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                    <button
-                      type="button"
-                      onClick={() => openAuthModal("login")}
-                      className="btn btn-primary"
-                      style={{ flex: 1 }}
-                    >
-                      Sign In
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openAuthModal("register")}
-                      className="btn btn-black"
-                      style={{ flex: 1 }}
-                    >
-                      Create Account
-                    </button>
-                  </div>
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                   <button
                     type="button"
-                    onClick={() => demoLogin("ada@nostress.ng")}
-                    className="btn btn-outline btn-sm btn-full"
+                    onClick={() => openAuthModal("login")}
+                    className="btn btn-primary"
+                    style={{ flex: 1 }}
                   >
-                    Try Demo Visitor Account (Adaeze)
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal("register")}
+                    className="btn btn-black"
+                    style={{ flex: 1 }}
+                  >
+                    Create Account
                   </button>
                 </div>
               </div>
@@ -211,7 +202,7 @@ export default function AccountPage() {
                 </span>
                 <h2 style={{ fontSize: 22, marginBottom: 6 }}>Checked Out Without an Account?</h2>
                 <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 18 }}>
-                  Enter the email and order reference from your receipt (e.g. <code className="mono">NSE-PS-DEMO-905C</code>) to retrieve your QR pass.
+                  Enter the email and order reference from your confirmation receipt to retrieve your QR pass.
                 </p>
 
                 {lookupError && (
@@ -239,7 +230,7 @@ export default function AccountPage() {
                       required
                       value={lookupEmail}
                       onChange={(e) => setLookupEmail(e.target.value)}
-                      placeholder="femi.adeyemi@gmail.com"
+                      placeholder="you@example.com"
                     />
                   </div>
                   <div className="form-group">
@@ -250,7 +241,7 @@ export default function AccountPage() {
                       style={{ textTransform: "uppercase" }}
                       value={lookupRef}
                       onChange={(e) => setLookupRef(e.target.value)}
-                      placeholder="NSE-PS-DEMO-905C"
+                      placeholder="NSE-PS-XXXX-XXXX"
                     />
                   </div>
                   <button type="submit" disabled={lookupBusy} className="btn btn-primary btn-full">

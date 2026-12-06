@@ -39,9 +39,10 @@ export const viewport: Viewport = {
 
 export async function generateMetadata(): Promise<Metadata> {
   const headerStore = await headers();
-  const host = headerStore.get("host") || "localhost:3000";
+  const host = headerStore.get("x-forwarded-host") || headerStore.get("host") || "localhost:3000";
+  const proto = headerStore.get("x-forwarded-proto");
   const portal = resolvePortalFromHost(host);
-  const siteUrl = getSiteUrl();
+  const siteUrl = getSiteUrl(host, proto);
 
   if (portal === "organizer") {
     return {
@@ -72,13 +73,13 @@ export async function generateMetadata(): Promise<Metadata> {
     keywords: [
       "No Stress Entertainment",
       "NSE",
-      "Lagos events",
-      "Bayelsa events",
+      "Nigeria events",
+      "Nigeria concerts",
       "Vickijazz Live 2.0",
       "Nigeria event tickets",
       "Afrobeats concerts",
       "QR e-tickets",
-      "VIP tables Lagos",
+      "VIP experiences Nigeria",
     ],
     authors: [
       { name: SITE_NAME, url: siteUrl },
@@ -97,11 +98,20 @@ export async function generateMetadata(): Promise<Metadata> {
       siteName: SITE_NAME,
       title: `${SITE_NAME} — ${SITE_TAGLINE}`,
       description: SITE_DESCRIPTION,
+      images: [
+        {
+          url: "/opengraph-image",
+          width: 1200,
+          height: 630,
+          alt: "NSE — No Stress Entertainment",
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
       title: `${SITE_NAME} — ${SITE_TAGLINE}`,
       description: SITE_DESCRIPTION,
+      images: ["/twitter-image"],
     },
     robots: {
       index: true,
@@ -123,9 +133,10 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const headerStore = await headers();
-  const host = headerStore.get("host") || "localhost:3000";
+  const host = headerStore.get("x-forwarded-host") || headerStore.get("host") || "localhost:3000";
+  const proto = headerStore.get("x-forwarded-proto");
   const portal = resolvePortalFromHost(host);
-  const siteUrl = getSiteUrl();
+  const siteUrl = getSiteUrl(host, proto);
 
   const jsonLd =
     portal === "public"
@@ -143,7 +154,7 @@ export default async function RootLayout({
               telephone: "+2348091112233",
               address: {
                 "@type": "PostalAddress",
-                addressLocality: "Victoria Island, Lagos",
+                addressLocality: "Nigeria",
                 addressCountry: "NG",
               },
             },

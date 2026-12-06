@@ -1,13 +1,27 @@
+import fs from "node:fs";
+import path from "node:path";
 import { ImageResponse } from "next/og";
 
-export const alt = "No Stress Entertainment — Live Nights. Zero Stress.";
+export const alt = "NSE — No Stress Entertainment Ltd";
 export const size = {
   width: 1200,
   height: 630,
 };
 export const contentType = "image/png";
 
+function loadLogoDataUri(): string | null {
+  try {
+    const logoPath = path.join(process.cwd(), "public", "images", "nse-logo.png");
+    const buf = fs.readFileSync(logoPath);
+    return `data:image/png;base64,${buf.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 export default function OpenGraphImage() {
+  const logoSrc = loadLogoDataUri();
+
   return new ImageResponse(
     (
       <div
@@ -16,96 +30,99 @@ export default function OpenGraphImage() {
           height: "100%",
           display: "flex",
           flexDirection: "column",
-          justifyContent: "space-between",
-          padding: "64px 72px",
-          background: "linear-gradient(135deg, #070a12 0%, #0b1630 58%, #135bec 100%)",
+          alignItems: "center",
+          justifyContent: "center",
+          position: "relative",
+          background:
+            "radial-gradient(circle at 50% 40%, #163b8c 0%, #0a1428 48%, #070a12 100%)",
           color: "#ffffff",
           fontFamily: "sans-serif",
+          padding: "56px",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            width: "100%",
+            height: "100%",
+            borderRadius: 28,
+            border: "1px solid rgba(255,255,255,0.14)",
+            background: "rgba(7, 10, 18, 0.36)",
+            padding: "48px 64px",
+          }}
+        >
+          {logoSrc ? (
+            <img
+              src={logoSrc}
+              alt="No Stress Entertainment Ltd"
+              width={760}
+              height={246}
+              style={{
+                objectFit: "contain",
+              }}
+            />
+          ) : (
             <div
               style={{
                 display: "flex",
+                flexDirection: "column",
                 alignItems: "center",
-                justifyContent: "center",
-                width: 72,
-                height: 60,
-                borderRadius: 14,
-                background: "#135bec",
-                color: "#ffffff",
-                fontSize: 26,
-                fontWeight: 800,
-                letterSpacing: "0.04em",
               }}
             >
-              NSE
+              <div
+                style={{
+                  fontSize: 210,
+                  fontWeight: 900,
+                  lineHeight: 0.92,
+                  letterSpacing: "0.08em",
+                  color: "#ffffff",
+                }}
+              >
+                NSE
+              </div>
+              <div
+                style={{
+                  fontSize: 34,
+                  fontWeight: 700,
+                  letterSpacing: "0.28em",
+                  color: "#dce8ff",
+                  marginTop: 18,
+                }}
+              >
+                NO STRESS ENTERTAINMENT
+              </div>
             </div>
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ fontSize: 24, fontWeight: 800, color: "#ffffff" }}>
-                No Stress Entertainment
-              </span>
-              <span style={{ fontSize: 15, color: "#9aa8c4", marginTop: 2 }}>
-                LAGOS · BAYELSA
-              </span>
-            </div>
-          </div>
+          )}
 
           <div
             style={{
               display: "flex",
-              padding: "10px 20px",
+              width: 112,
+              height: 5,
               borderRadius: 999,
-              background: "rgba(255,255,255,0.12)",
-              border: "1px solid rgba(255,255,255,0.22)",
-              fontSize: 16,
-              fontWeight: 700,
-              color: "#dce8ff",
+              background: "#135bec",
+              marginTop: 34,
+              marginBottom: 24,
             }}
-          >
-            Instant QR Passes
-          </div>
-        </div>
+          />
 
-        <div style={{ display: "flex", flexDirection: "column", maxWidth: 880 }}>
           <div
             style={{
-              fontSize: 74,
-              fontWeight: 800,
-              lineHeight: 1.04,
-              letterSpacing: "-0.03em",
-              color: "#ffffff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              fontSize: 20,
+              fontWeight: 600,
+              letterSpacing: "0.22em",
+              color: "#a8c0e4",
+              textTransform: "uppercase",
             }}
           >
-            Live Nights. Zero Stress.
+            NIGERIA · LIVE NIGHTS. ZERO STRESS.
           </div>
-          <div
-            style={{
-              fontSize: 26,
-              color: "#cdd8ec",
-              marginTop: 22,
-              lineHeight: 1.45,
-            }}
-          >
-            Concerts, rooftop sessions, stand-up comedy, and VIP experiences — with instant scannable QR entry.
-          </div>
-        </div>
-
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            borderTop: "1px solid rgba(255,255,255,0.16)",
-            paddingTop: 24,
-            fontSize: 18,
-            color: "#b7d3ff",
-            fontWeight: 600,
-          }}
-        >
-          <span>Discover Events · Book Seamlessly · Express QR Gate</span>
-          <span style={{ color: "#ffffff", fontWeight: 700 }}>nostress.ng</span>
         </div>
       </div>
     ),

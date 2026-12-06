@@ -44,7 +44,12 @@ export function EventCard({
       data-reveal-delay={revealDelay ? String(revealDelay) : undefined}
     >
       <Link href={`/events/${event.slug}`} className="event-thumb">
-        <img src={event.cover_image} alt={event.title} />
+        <div
+          className="event-thumb-bg"
+          style={{ backgroundImage: `url('${event.cover_image}')` }}
+          aria-hidden="true"
+        />
+        <img src={event.cover_image} alt={event.title} className="event-thumb-poster" />
         <div className="event-thumb-top">
           <span className="event-price-pill">{priceText}</span>
           {onToggleSave ? (

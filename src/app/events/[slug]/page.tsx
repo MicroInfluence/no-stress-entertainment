@@ -220,6 +220,10 @@ export default function EventDetailPage({
             </div>
 
             <div className="detail-hero-card-inner">
+              <div className="detail-hero-poster">
+                <img src={event.cover_image} alt={event.title} />
+              </div>
+
               <div>
                 <h1 style={{ fontSize: "clamp(30px, 4.2vw, 46px)", color: "#fff" }}>
                   {event.title}
@@ -458,7 +462,7 @@ export default function EventDetailPage({
                   required
                   value={buyerName}
                   onChange={(e) => setBuyerName(e.target.value)}
-                  placeholder="e.g. Adaeze Okafor"
+                  placeholder="Your full name"
                   id="checkout-buyer-name"
                 />
               </div>

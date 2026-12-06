@@ -20,11 +20,17 @@ export interface SessionUser {
 const COOKIE_NAME = "nse_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 
+declare global {
+  var __nseFallbackSessionSecret: string | undefined;
+}
+
 function getSecret(): string {
-  return (
-    process.env.SESSION_SECRET ||
-    "nse_dev_secret_change_in_production_9f2a4c8e1b7d3a6f"
-  );
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (configured) return configured;
+  if (!globalThis.__nseFallbackSessionSecret) {
+    globalThis.__nseFallbackSessionSecret = crypto.randomBytes(32).toString("hex");
+  }
+  return globalThis.__nseFallbackSessionSecret;
 }
 
 interface TokenPayload {

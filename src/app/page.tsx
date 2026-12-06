@@ -131,7 +131,7 @@ export default function HomePage() {
         <div className="hero-scrim" />
         <div className="container hero-grid">
           <div>
-            <div className="eyebrow">Lagos · Bayelsa</div>
+            <div className="eyebrow">Nigeria</div>
             <h1>
               Live Nights.
               <br />
@@ -154,9 +154,17 @@ export default function HomePage() {
           {/* Flagship Countdown Feature Card */}
           <aside className="flagship-card">
             <div className="flagship-media">
+              <div
+                className="flagship-media-bg"
+                style={{
+                  backgroundImage: `url('${flagship?.cover_image || "/images/event-vickijazz-live-2.jpg"}')`,
+                }}
+                aria-hidden="true"
+              />
               <img
                 src={flagship?.cover_image || "/images/event-vickijazz-live-2.jpg"}
                 alt={flagship?.title || "Vickijazz Live 2.0"}
+                className="flagship-media-poster"
               />
               <span className="flagship-media-badge">Flagship Experience</span>
             </div>
@@ -318,7 +326,7 @@ export default function HomePage() {
               Early-Bird Drops &amp; Secret Guest Lists
             </h2>
             <p style={{ fontSize: 14, color: "var(--nse-muted-dark)", marginBottom: 20 }}>
-              Join our weekly drop for presale access, surprise Lagos pop-ups, and weekend lineups.
+              Join our weekly drop for presale access, surprise pop-ups across Nigeria, and weekend lineups.
             </p>
 
             <form onSubmit={handleNewsletterSubmit}>
@@ -329,7 +337,7 @@ export default function HomePage() {
                     className="input"
                     value={nlName}
                     onChange={(e) => setNlName(e.target.value)}
-                    placeholder="Adaeze"
+                    placeholder="Your first name"
                   />
                 </div>
                 <div className="form-group">
@@ -397,7 +405,7 @@ export default function HomePage() {
                 Need a VIP Table or Hosting an Event?
               </h2>
               <p style={{ fontSize: 14, color: "var(--nse-slate)", lineHeight: 1.7 }}>
-                Our Lagos concierge handles custom group table packages, ticket support, and event sponsorships. Organizers can publish events and manage QR gate check-ins on our dedicated Organizer portal.
+                Our concierge team handles custom group table packages, ticket support, and event sponsorships across Nigeria. Organizers can publish events and manage QR gate check-ins on our dedicated Organizer portal.
               </p>
             </div>
 

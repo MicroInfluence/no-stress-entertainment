@@ -93,7 +93,7 @@ interface AdminOverviewData {
 }
 
 export default function AdminPage() {
-  const { host, user, loading: authLoading, demoLogin, refreshUser, pushToast } = useAuth();
+  const { host, user, loading: authLoading, refreshUser, pushToast } = useAuth();
 
   // Dedicated Admin Login State
   const [adminEmail, setAdminEmail] = useState("");
@@ -106,12 +106,10 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(false);
 
   // Newsletter Broadcast Composer
-  const [subject, setSubject] = useState("Weekend Vibe Drop: Blue Wave VIP Passes Selling Fast!");
-  const [previewText, setPreviewText] = useState("Lock in your express QR pass in seconds.");
+  const [subject, setSubject] = useState("");
+  const [previewText, setPreviewText] = useState("");
   const [targetVibe, setTargetVibe] = useState("All Vibes");
-  const [bodyHtml, setBodyHtml] = useState(
-    "Lagos, your weekend lineup is officially live on No Stress Entertainment. Tap through to book your pass with instant confirmation and zero gate queues."
-  );
+  const [bodyHtml, setBodyHtml] = useState("");
   const [sendingCampaign, setSendingCampaign] = useState(false);
   const [pingingWebhook, setPingingWebhook] = useState(false);
 
@@ -320,35 +318,6 @@ export default function AdminPage() {
                   {adminBusy ? "Verifying Credentials..." : "Sign In to Admin Console"}
                 </button>
               </form>
-
-              <div
-                style={{
-                  marginTop: 20,
-                  paddingTop: 16,
-                  borderTop: "1px solid var(--nse-border-light)",
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.08em",
-                    color: "var(--nse-slate)",
-                    marginBottom: 10,
-                  }}
-                >
-                  Local Demo Admin Account (admin@nostress.ng)
-                </div>
-                <button
-                  type="button"
-                  onClick={() => demoLogin("admin@nostress.ng")}
-                  className="btn btn-outline btn-sm btn-full"
-                  id="admin-gate-demo-btn"
-                >
-                  Sign In as Demo Admin (Chidi Nwosu)
-                </button>
-              </div>
             </div>
           </div>
         </section>

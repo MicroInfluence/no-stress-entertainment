@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import React from "react";
 import { getDb, toPlain } from "@/lib/db";
 import { formatEventDate, formatNaira } from "@/lib/format";
@@ -57,6 +58,10 @@ export async function generateMetadata({
     };
   }
 
+  const headerStore = await headers();
+  const host = headerStore.get("x-forwarded-host") || headerStore.get("host");
+  const proto = headerStore.get("x-forwarded-proto");
+
   const dateText = formatEventDate(ev.event_date);
   const priceLabel =
     ev.min_price_ngn === null || ev.min_price_ngn === 0
@@ -65,7 +70,7 @@ export async function generateMetadata({
   const title = `${ev.title} — ${dateText} (${ev.city})`;
   const description = `${priceLabel} · ${ev.tagline || ev.description}`.slice(0, 160);
   const canonicalPath = `/events/${ev.slug}`;
-  const coverUrl = getAbsoluteUrl(ev.cover_image || "/images/hero-concert.jpg");
+  const coverUrl = getAbsoluteUrl(ev.cover_image || "/opengraph-image", host, proto);
 
   return {
     title,
@@ -76,7 +81,7 @@ export async function generateMetadata({
     openGraph: {
       type: "website",
       siteName: SITE_NAME,
-      url: getAbsoluteUrl(canonicalPath),
+      url: getAbsoluteUrl(canonicalPath, host, proto),
       title,
       description,
       images: [
@@ -102,6 +107,9 @@ export default async function EventDetailLayout({
   children: React.ReactNode;
   params: Promise<{ slug: string }>;
 }) {
+  const headerStore = await headers();
+  const host = headerStore.get("x-forwarded-host") || headerStore.get("host");
+  const proto = headerStore.get("x-forwarded-proto");
   const { slug } = await params;
   const ev = getEventForSeo(slug);
 
@@ -114,7 +122,7 @@ export default async function EventDetailLayout({
         startDate: ev.event_date,
         eventStatus: "https://schema.org/EventScheduled",
         eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-        image: [getAbsoluteUrl(ev.cover_image || "/images/hero-concert.jpg")],
+        image: [getAbsoluteUrl(ev.cover_image || "/opengraph-image", host, proto)],
         location: {
           "@type": "Place",
           name: ev.venue,
@@ -128,11 +136,11 @@ export default async function EventDetailLayout({
         organizer: {
           "@type": "Organization",
           name: ev.organization_name || ev.organizer_name || SITE_NAME,
-          url: getAbsoluteUrl("/"),
+          url: getAbsoluteUrl("/", host, proto),
         },
         offers: {
           "@type": "Offer",
-          url: getAbsoluteUrl(`/events/${ev.slug}`),
+          url: getAbsoluteUrl(`/events/${ev.slug}`, host, proto),
           price: ev.min_price_ngn ?? 0,
           priceCurrency: "NGN",
           availability:

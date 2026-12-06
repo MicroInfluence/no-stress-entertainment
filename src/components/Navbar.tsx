@@ -28,11 +28,13 @@ export function Navbar() {
       <header className="navbar">
         <div className="container navbar-inner">
           <Link href="/" className="brand-lockup" id="nav-brand-logo">
-            <div className="brand-mark">NSE</div>
-            <div>
-              <span className="brand-text-main">No Stress Entertainment</span>
-              <span className="brand-text-sub">{portalSubtitle}</span>
-            </div>
+            <img
+              src="/images/nse-logo.png"
+              alt="No Stress Entertainment Ltd"
+              className="brand-logo-img"
+            />
+            <span className="brand-portal-divider" aria-hidden="true" />
+            <span className="brand-text-sub" style={{ marginTop: 0 }}>{portalSubtitle}</span>
           </Link>
 
           <div className="nav-actions">
@@ -91,12 +93,12 @@ export function Navbar() {
   return (
     <header className="navbar">
       <div className="container navbar-inner">
-        <Link href="/" className="brand-lockup" id="nav-brand-logo">
-          <div className="brand-mark">NSE</div>
-          <div>
-            <span className="brand-text-main">No Stress Entertainment</span>
-            <span className="brand-text-sub">Live Nights · Zero Stress</span>
-          </div>
+        <Link href="/" className="brand-lockup" id="nav-brand-logo" aria-label="No Stress Entertainment Home">
+          <img
+            src="/images/nse-logo.png"
+            alt="No Stress Entertainment Ltd"
+            className="brand-logo-img"
+          />
         </Link>
 
         <nav className="nav-links" aria-label="Primary Navigation">

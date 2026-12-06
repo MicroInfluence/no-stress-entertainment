@@ -10,6 +10,7 @@ import {
 } from "@/lib/format";
 import { useAuth } from "@/components/AuthContext";
 import { EventCard, EventCardItem } from "@/components/EventCard";
+import { NIGERIA_CITIES } from "@/lib/site";
 
 interface DiscoverEventItem extends EventCardItem {
   doors_open: string;
@@ -153,16 +154,19 @@ function DiscoverContent() {
           </div>
 
           <div className="dock-field">
-            <label className="dock-label" htmlFor="discover-city">City</label>
+            <label className="dock-label" htmlFor="discover-city">Location (Nigeria)</label>
             <select
               id="discover-city"
               className="dock-select"
               value={city}
               onChange={(e) => setCity(e.target.value)}
             >
-              <option value="All Cities">All Cities</option>
-              <option value="Bayelsa">Bayelsa</option>
-              <option value="Lagos">Lagos</option>
+              <option value="All Cities">All Nigeria</option>
+              {NIGERIA_CITIES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -289,17 +293,37 @@ function DiscoverContent() {
             <div className="modal-body" style={{ textAlign: "center" }}>
               <div
                 style={{
-                  height: 170,
+                  position: "relative",
+                  height: 280,
                   borderRadius: 14,
                   overflow: "hidden",
                   marginBottom: 16,
+                  background: "#070a12",
                   border: "1px solid var(--nse-border-dark)",
                 }}
               >
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: "absolute",
+                    inset: -16,
+                    backgroundImage: `url('${surprisePick.cover_image}')`,
+                    backgroundSize: "cover",
+                    backgroundPosition: "center",
+                    filter: "blur(18px) brightness(0.42)",
+                  }}
+                />
                 <img
                   src={surprisePick.cover_image}
                   alt={surprisePick.title}
-                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  style={{
+                    position: "relative",
+                    zIndex: 1,
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "contain",
+                    display: "block",
+                  }}
                 />
               </div>
               <span className="badge badge-blue" style={{ marginBottom: 10 }}>

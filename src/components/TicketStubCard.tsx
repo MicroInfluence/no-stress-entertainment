@@ -83,12 +83,11 @@ export function TicketStubCard({ ticket }: { ticket: TicketItemData }) {
             {/* Brand Lockup + Event Info */}
             <div className="nse-ticket-brand-col">
               <div className="nse-ticket-monogram-row">
-                <span className="nse-ticket-monogram">NSE</span>
-                <span className="nse-ticket-firm">
-                  NO STRESS
-                  <br />
-                  ENTERTAINMENT
-                </span>
+                <img
+                  src="/images/nse-logo-light.png"
+                  alt="No Stress Entertainment Ltd"
+                  className="brand-logo-img-ticket"
+                />
               </div>
 
               <div className="nse-ticket-event-block">
