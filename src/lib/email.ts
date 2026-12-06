@@ -626,3 +626,59 @@ export async function sendAdminEventReviewAlertEmail(params: {
     text,
   });
 }
+
+export async function sendAdminPayoutAlertEmail(params: {
+  reference: string;
+  amountNgn: number;
+  organizerName: string;
+  organizerEmail: string;
+  bankName: string;
+  accountNumber: string;
+}): Promise<SendEmailResult> {
+  const adminUrl = getAdminBaseUrl();
+  const amountLabel = formatNaira(params.amountNgn);
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px 0;">
+      <strong>${escapeHtml(params.organizerName)}</strong> requested a payout settlement of <strong>${escapeHtml(amountLabel)}</strong>.
+    </p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f8fafc;border:1px solid #dbe4f3;border-radius:12px;font-size:13px;">
+      <tr>
+        <td style="padding:14px 16px;">
+          <div><strong>Reference:</strong> <span style="font-family:Consolas,'Courier New',monospace;">${escapeHtml(params.reference)}</span></div>
+          <div style="margin-top:4px;"><strong>Amount:</strong> ${escapeHtml(amountLabel)}</div>
+          <div style="margin-top:4px;"><strong>Bank:</strong> ${escapeHtml(params.bankName)}</div>
+          <div style="margin-top:4px;"><strong>Account Number:</strong> <span style="font-family:Consolas,'Courier New',monospace;">${escapeHtml(params.accountNumber)}</span></div>
+          <div style="margin-top:4px;"><strong>Organizer Email:</strong> ${escapeHtml(params.organizerEmail)}</div>
+        </td>
+      </tr>
+    </table>
+    <div style="margin-top:18px;">
+      <a href="${adminUrl}" style="display:inline-block;background-color:#135bec;color:#ffffff;font-weight:700;font-size:13px;text-decoration:none;padding:10px 18px;border-radius:9px;">
+        Review Payout in Admin Console
+      </a>
+    </div>
+  `;
+
+  const text = [
+    `Organizer Payout Request: ${amountLabel}`,
+    `Reference: ${params.reference}`,
+    `Organizer: ${params.organizerName} (${params.organizerEmail})`,
+    `Bank: ${params.bankName}`,
+    `Account Number: ${params.accountNumber}`,
+    `Review in Admin Console: ${adminUrl}`,
+  ].join("\n");
+
+  return sendResendEmail({
+    from: getInfoFrom(),
+    to: getAdminAlertEmail(),
+    replyTo: params.organizerEmail,
+    subject: `Payout Request: ${amountLabel} by ${params.organizerName} (${params.reference})`,
+    html: wrapEmailLayout({
+      eyebrow: "Organizer Payout Request",
+      heading: `Payout Request: ${amountLabel}`,
+      bodyHtml,
+    }),
+    text,
+  });
+}

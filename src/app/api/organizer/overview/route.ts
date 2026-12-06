@@ -68,8 +68,16 @@ export async function GET() {
     const grossRevenue = events.reduce((sum, e) => sum + Number(e.gross_revenue_ngn || 0), 0);
     const totalSold = events.reduce((sum, e) => sum + Number(e.total_sold || 0), 0);
     const checkedInCount = attendees.filter((a) => Number(a.checked_in) === 1).length;
-    const paidOut = payouts.reduce((sum, p) => sum + Number(p.amount_ngn || 0), 0);
-    const availableBalance = Math.max(0, Math.round(grossRevenue * 0.95) - paidOut);
+    const paidOut = payouts
+      .filter((p) => String(p.status) === "paid")
+      .reduce((sum, p) => sum + Number(p.amount_ngn || 0), 0);
+    const pendingPayouts = payouts
+      .filter((p) => String(p.status) === "pending")
+      .reduce((sum, p) => sum + Number(p.amount_ngn || 0), 0);
+    const availableBalance = Math.max(
+      0,
+      Math.round(grossRevenue * 0.95) - paidOut - pendingPayouts
+    );
 
     return NextResponse.json({
       organizer: user,
@@ -80,6 +88,7 @@ export async function GET() {
         checkedInCount,
         totalAttendeesCount: attendees.length,
         paidOutNgn: paidOut,
+        pendingPayoutsNgn: pendingPayouts,
         availableBalanceNgn: availableBalance,
       },
       events,

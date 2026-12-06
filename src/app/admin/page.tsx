@@ -22,6 +22,7 @@ interface AdminOverviewData {
     unreadMessages: number;
     pendingReviews?: number;
     pendingTransfers?: number;
+    pendingPayouts?: number;
   };
   events: Array<{
     id: number;
@@ -63,6 +64,20 @@ interface AdminOverviewData {
     transfer_sender_name?: string;
     transfer_note?: string;
     transfer_receipt_url?: string;
+    created_at: string;
+  }>;
+  payouts?: Array<{
+    id: number;
+    organizer_id: number;
+    organizer_name: string;
+    organization_name: string;
+    organizer_email: string;
+    organizer_phone: string;
+    amount_ngn: number;
+    bank_name: string;
+    account_number: string;
+    reference: string;
+    status: string;
     created_at: string;
   }>;
   webhooks: Array<{
@@ -111,9 +126,10 @@ export default function AdminPage() {
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminError, setAdminError] = useState("");
 
-  const [tab, setTab] = useState<"moderation" | "paystack" | "newsletter" | "inbox">("moderation");
+  const [tab, setTab] = useState<"moderation" | "paystack" | "payouts" | "newsletter" | "inbox">("moderation");
   const [data, setData] = useState<AdminOverviewData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [updatingPayoutId, setUpdatingPayoutId] = useState<number | null>(null);
 
   // Newsletter Broadcast Composer
   const [subject, setSubject] = useState("");
@@ -192,6 +208,26 @@ export default function AdminPage() {
       loadAdmin();
     } finally {
       setVerifyingRef(null);
+    }
+  }
+
+  async function handlePayoutDecision(payoutId: number, action: "approve" | "decline") {
+    setUpdatingPayoutId(payoutId);
+    try {
+      const res = await fetch("/api/admin/payouts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payout_id: payoutId, action }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        pushToast(out.error || "Could not update payout.", "error");
+        return;
+      }
+      pushToast(out.message || "Payout updated.");
+      loadAdmin();
+    } finally {
+      setUpdatingPayoutId(null);
     }
   }
 
@@ -486,6 +522,16 @@ export default function AdminPage() {
               Orders &amp; Transfers
               {(data?.kpis.pendingTransfers || 0) > 0
                 ? ` (${data?.kpis.pendingTransfers} Pending)`
+                : ""}
+            </button>
+            <button
+              type="button"
+              className={`tab-btn ${tab === "payouts" ? "active" : ""}`}
+              onClick={() => setTab("payouts")}
+            >
+              Payouts
+              {(data?.kpis.pendingPayouts || 0) > 0
+                ? ` (${data?.kpis.pendingPayouts} Pending)`
                 : ""}
             </button>
             <button
@@ -914,6 +960,123 @@ export default function AdminPage() {
                       </div>
                     </div>
                   </div>
+                </div>
+              )}
+
+              {/* TAB 2B: ORGANIZER PAYOUT REQUESTS */}
+              {tab === "payouts" && (
+                <div className="panel">
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: 10,
+                      marginBottom: 14,
+                    }}
+                  >
+                    <div>
+                      <h2 style={{ fontSize: 20 }}>Organizer Payout Requests</h2>
+                      <p style={{ fontSize: 13, color: "var(--nse-slate)", marginTop: 4 }}>
+                        Review settlement requests from verified organizers. Marking Paid finalizes the payout; Declining returns the amount to the organizer&apos;s available balance.
+                      </p>
+                    </div>
+                    {(data?.kpis.pendingPayouts || 0) > 0 && (
+                      <span className="badge badge-warning">
+                        {data?.kpis.pendingPayouts} Pending Payout(s)
+                      </span>
+                    )}
+                  </div>
+
+                  {!data?.payouts || data.payouts.length === 0 ? (
+                    <div style={{ fontSize: 13, color: "var(--nse-slate)", padding: "18px 0" }}>
+                      No organizer payout requests yet.
+                    </div>
+                  ) : (
+                    <div className="table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Reference</th>
+                            <th>Organizer</th>
+                            <th>Settlement Bank</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Requested</th>
+                            <th>Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {data.payouts.map((p) => (
+                            <tr key={p.id}>
+                              <td className="mono" style={{ fontWeight: 700 }}>
+                                {p.reference}
+                              </td>
+                              <td>
+                                <strong>{p.organization_name || p.organizer_name}</strong>
+                                <br />
+                                <span style={{ fontSize: 12, color: "var(--nse-slate)" }}>
+                                  {p.organizer_name} · {p.organizer_email}
+                                </span>
+                              </td>
+                              <td>
+                                <strong>{p.bank_name}</strong>
+                                <br />
+                                <span className="mono" style={{ fontSize: 12, color: "var(--nse-slate)" }}>
+                                  {p.account_number}
+                                </span>
+                              </td>
+                              <td className="mono" style={{ fontWeight: 800 }}>
+                                {formatNaira(Number(p.amount_ngn))}
+                              </td>
+                              <td>
+                                <span
+                                  className={`badge ${
+                                    p.status === "paid"
+                                      ? "badge-success"
+                                      : p.status === "declined"
+                                      ? "badge-danger"
+                                      : "badge-warning"
+                                  }`}
+                                >
+                                  {String(p.status || "pending").toUpperCase()}
+                                </span>
+                              </td>
+                              <td>{formatDateTimeShort(p.created_at)}</td>
+                              <td>
+                                {p.status === "pending" ? (
+                                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                                    <button
+                                      type="button"
+                                      disabled={updatingPayoutId === p.id}
+                                      className="btn btn-primary btn-sm"
+                                      onClick={() => handlePayoutDecision(p.id, "approve")}
+                                    >
+                                      {updatingPayoutId === p.id ? "Saving..." : "Mark Paid"}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={updatingPayoutId === p.id}
+                                      className="btn btn-outline btn-sm"
+                                      style={{ borderColor: "#ef4444", color: "#b91c1c" }}
+                                      onClick={() => handlePayoutDecision(p.id, "decline")}
+                                    >
+                                      Decline
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span style={{ fontSize: 12, color: "var(--nse-slate-light)" }}>
+                                    Finalized
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
 

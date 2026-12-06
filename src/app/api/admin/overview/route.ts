@@ -61,6 +61,15 @@ export async function GET() {
       await db.all("SELECT * FROM contact_messages ORDER BY created_at DESC")
     );
 
+    const payouts = toPlainArray<Record<string, unknown>>(
+      await db.all(
+        `SELECT p.*, u.name as organizer_name, u.organization_name, u.email as organizer_email, u.phone as organizer_phone
+         FROM payouts p
+         JOIN users u ON u.id = p.organizer_id
+         ORDER BY CASE WHEN p.status = 'pending' THEN 0 ELSE 1 END, p.created_at DESC`
+      )
+    );
+
     const userCount = Number(((await db.first<{ c: number }>("SELECT COUNT(*) as c FROM users"))?.c) ?? 0);
     const ticketCount = Number(((await db.first<{ c: number }>("SELECT COUNT(*) as c FROM tickets"))?.c) ?? 0);
 
@@ -82,6 +91,8 @@ export async function GET() {
         o.payment_status === "pending_transfer"
     ).length;
 
+    const pendingPayouts = payouts.filter((p) => String(p.status) === "pending").length;
+
     return NextResponse.json({
       paystackLiveMode: isLivePaystackConfigured(),
       kpis: {
@@ -93,10 +104,12 @@ export async function GET() {
         unreadMessages: messages.filter((m) => m.status === "unread").length,
         pendingReviews,
         pendingTransfers,
+        pendingPayouts,
       },
       events,
       organizers,
       orders,
+      payouts,
       webhooks,
       subscribers,
       campaigns,

@@ -32,6 +32,7 @@ interface OrganizerOverview {
     checkedInCount: number;
     totalAttendeesCount: number;
     paidOutNgn: number;
+    pendingPayoutsNgn?: number;
     availableBalanceNgn: number;
   };
   events: Array<{
@@ -123,9 +124,9 @@ export default function OrganizerPage() {
   const [checkingIn, setCheckingIn] = useState(false);
 
   // Payouts & Bank State
-  const [bankName, setBankName] = useState("Access Bank");
+  const [bankName, setBankName] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
-  const [payoutAmount, setPayoutAmount] = useState(50000);
+  const [payoutAmount, setPayoutAmount] = useState<string>("");
   const [savingBank, setSavingBank] = useState(false);
   const [requestingPayout, setRequestingPayout] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
@@ -256,19 +257,34 @@ export default function OrganizerPage() {
 
   async function handleRequestPayout(e: React.FormEvent) {
     e.preventDefault();
+    const available = Number(data?.kpis.availableBalanceNgn || 0);
+    const amountNum = Math.round(Number(payoutAmount) || 0);
+    if (amountNum < 5000) {
+      pushToast("Minimum payout request is ₦5,000.", "error");
+      return;
+    }
+    if (amountNum > available) {
+      pushToast(
+        `Cannot withdraw more than your available balance of ${formatNaira(available)}.`,
+        "error"
+      );
+      return;
+    }
+
     setRequestingPayout(true);
     try {
       const res = await fetch("/api/organizer/payouts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ amount_ngn: payoutAmount }),
+        body: JSON.stringify({ amount_ngn: amountNum }),
       });
       const out = await res.json();
       if (!res.ok) {
-        pushToast(out.error || "Could not trigger payout.", "error");
+        pushToast(out.error || "Could not submit payout request.", "error");
         return;
       }
-      pushToast(`Instant settlement sent! Ref: ${out.reference}`);
+      setPayoutAmount("");
+      pushToast(out.message || `Payout request submitted! Ref: ${out.reference}`);
       await loadDashboard();
     } finally {
       setRequestingPayout(false);
@@ -1081,29 +1097,24 @@ export default function OrganizerPage() {
                 </div>
               )}
 
-              {/* TAB 4: PAYSTACK SETTLEMENTS */}
+              {/* TAB 4: SETTLEMENT BANK & PAYOUT REQUESTS */}
               {tab === "payouts" && (
                 <div className="split-grid">
                   <div className="panel">
                     <h2 style={{ fontSize: 20, marginBottom: 6 }}>Settlement Bank Account</h2>
                     <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 16 }}>
-                      Ticket revenue automatically splits to your linked settlement subaccount upon checkout.
+                      Enter any Nigerian commercial bank, digital bank, or MFB where Admin HQ will send your verified payouts.
                     </p>
                     <form onSubmit={handleSaveBank}>
                       <div className="form-group">
-                        <label className="form-label">Nigerian Settlement Bank</label>
-                        <select
-                          className="select"
+                        <label className="form-label">Bank Name (Any Bank / MFB)</label>
+                        <input
+                          className="input"
+                          required
                           value={bankName}
                           onChange={(e) => setBankName(e.target.value)}
-                        >
-                          <option value="Access Bank">Access Bank</option>
-                          <option value="GTBank">Guaranty Trust Bank (GTBank)</option>
-                          <option value="Zenith Bank">Zenith Bank</option>
-                          <option value="United Bank for Africa (UBA)">United Bank for Africa (UBA)</option>
-                          <option value="First Bank of Nigeria">First Bank of Nigeria</option>
-                          <option value="Kuda Bank">Kuda Microfinance Bank</option>
-                        </select>
+                          placeholder="e.g. Kuda MFB, Moniepoint, OPay, GTBank, Access Bank"
+                        />
                       </div>
                       <div className="form-group">
                         <label className="form-label">10-Digit NUBAN Account Number</label>
@@ -1111,69 +1122,127 @@ export default function OrganizerPage() {
                           className="input mono"
                           required
                           maxLength={10}
+                          pattern="[0-9]{10}"
                           value={accountNumber}
-                          onChange={(e) => setAccountNumber(e.target.value)}
+                          onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, "").slice(0, 10))}
                           placeholder="0123456789"
                         />
                       </div>
                       <button type="submit" disabled={savingBank} className="btn btn-black">
-                        {savingBank ? "Linking..." : "Save Settlement Account"}
+                        {savingBank ? "Saving..." : "Save Settlement Account"}
                       </button>
                     </form>
                   </div>
 
                   <div className="panel">
-                    <h2 style={{ fontSize: 20, marginBottom: 6 }}>Instant Payout Transfer</h2>
-                    <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 16 }}>
-                      Available Balance:{" "}
-                      <strong className="mono" style={{ color: "var(--nse-blue)" }}>
-                        {formatNaira(data?.kpis.availableBalanceNgn || 0)}
-                      </strong>
-                    </p>
+                    <h2 style={{ fontSize: 20, marginBottom: 6 }}>Request Payout</h2>
+                    <div
+                      style={{
+                        display: "flex",
+                        gap: 18,
+                        flexWrap: "wrap",
+                        fontSize: 13,
+                        color: "var(--nse-slate)",
+                        marginBottom: 16,
+                      }}
+                    >
+                      <div>
+                        Available Balance:{" "}
+                        <strong className="mono" style={{ color: "var(--nse-blue)" }}>
+                          {formatNaira(data?.kpis.availableBalanceNgn || 0)}
+                        </strong>
+                      </div>
+                      {(data?.kpis.pendingPayoutsNgn || 0) > 0 && (
+                        <div>
+                          Pending Review:{" "}
+                          <strong className="mono" style={{ color: "var(--nse-ink)" }}>
+                            {formatNaira(data?.kpis.pendingPayoutsNgn || 0)}
+                          </strong>
+                        </div>
+                      )}
+                    </div>
                     <form onSubmit={handleRequestPayout} style={{ marginBottom: 22 }}>
                       <div style={{ display: "flex", gap: 10 }}>
                         <input
                           className="input mono"
                           type="number"
                           min={5000}
+                          max={Math.max(0, data?.kpis.availableBalanceNgn || 0)}
+                          required
+                          disabled={(data?.kpis.availableBalanceNgn || 0) < 5000}
                           value={payoutAmount}
-                          onChange={(e) => setPayoutAmount(Number(e.target.value))}
+                          onChange={(e) => setPayoutAmount(e.target.value)}
+                          placeholder={
+                            (data?.kpis.availableBalanceNgn || 0) >= 5000
+                              ? `Max ${data?.kpis.availableBalanceNgn}`
+                              : "Min ₦5,000 balance required"
+                          }
                         />
-                        <button type="submit" disabled={requestingPayout} className="btn btn-primary">
-                          {requestingPayout ? "Sending..." : "Withdraw NGN"}
+                        <button
+                          type="submit"
+                          disabled={
+                            requestingPayout ||
+                            (data?.kpis.availableBalanceNgn || 0) < 5000
+                          }
+                          className="btn btn-primary"
+                        >
+                          {requestingPayout ? "Submitting..." : "Request Payout"}
                         </button>
                       </div>
+                      <p style={{ fontSize: 12, color: "var(--nse-slate)", marginTop: 8 }}>
+                        Min withdrawal ₦5,000. Requested amounts are immediately reserved from your available balance until Admin approves or declines.
+                      </p>
                     </form>
 
-                    <h3 style={{ fontSize: 15, marginBottom: 10 }}>Settlement History</h3>
-                    <div className="table-wrap">
-                      <table className="data-table">
-                        <thead>
-                          <tr>
-                            <th>Reference</th>
-                            <th>Bank</th>
-                            <th>Amount</th>
-                            <th>Date</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {data?.payouts.map((p) => (
-                            <tr key={p.id}>
-                              <td className="mono" style={{ fontWeight: 700 }}>
-                                {p.reference}
-                              </td>
-                              <td>
-                                {p.bank_name} ({p.account_number.slice(-4)})
-                              </td>
-                              <td className="mono" style={{ fontWeight: 800 }}>
-                                {formatNaira(Number(p.amount_ngn))}
-                              </td>
-                              <td>{formatDateTimeShort(p.created_at)}</td>
+                    <h3 style={{ fontSize: 15, marginBottom: 10 }}>Payout History</h3>
+                    {data?.payouts.length === 0 ? (
+                      <div style={{ fontSize: 13, color: "var(--nse-slate)", padding: "12px 0" }}>
+                        No payout requests yet.
+                      </div>
+                    ) : (
+                      <div className="table-wrap">
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>Reference</th>
+                              <th>Bank</th>
+                              <th>Amount</th>
+                              <th>Status</th>
+                              <th>Date</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+                          <tbody>
+                            {data?.payouts.map((p) => (
+                              <tr key={p.id}>
+                                <td className="mono" style={{ fontWeight: 700 }}>
+                                  {p.reference}
+                                </td>
+                                <td>
+                                  {p.bank_name} ({p.account_number.slice(-4)})
+                                </td>
+                                <td className="mono" style={{ fontWeight: 800 }}>
+                                  {formatNaira(Number(p.amount_ngn))}
+                                </td>
+                                <td>
+                                  <span
+                                    className={`badge ${
+                                      p.status === "paid"
+                                        ? "badge-success"
+                                        : p.status === "declined"
+                                        ? "badge-danger"
+                                        : "badge-warning"
+                                    }`}
+                                  >
+                                    {String(p.status || "pending").toUpperCase()}
+                                  </span>
+                                </td>
+                                <td>{formatDateTimeShort(p.created_at)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
