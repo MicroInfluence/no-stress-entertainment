@@ -4,14 +4,14 @@ import React from "react";
 export const metadata: Metadata = {
   title: "Discover Events & Parties",
   description:
-    "Browse upcoming concerts, rooftop nights, stand-up comedy, beachfront sessions, and VIP galas across Nigeria.",
+    "Browse upcoming parties, club nights, concerts, live music shows, and VIP tables across Nigeria.",
   alternates: {
     canonical: "/discover",
   },
   openGraph: {
     title: "Discover Events & Parties | No Stress Entertainment",
     description:
-      "Browse upcoming concerts, rooftop nights, stand-up comedy, beachfront sessions, and VIP galas across Nigeria.",
+      "Browse upcoming parties, club nights, concerts, live music shows, and VIP tables across Nigeria.",
     url: "/discover",
     images: [
       {
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Discover Events & Parties | No Stress Entertainment",
     description:
-      "Browse upcoming concerts, rooftop nights, stand-up comedy, beachfront sessions, and VIP galas across Nigeria.",
+      "Browse upcoming parties, club nights, concerts, live music shows, and VIP tables across Nigeria.",
     images: ["/twitter-image"],
   },
 };

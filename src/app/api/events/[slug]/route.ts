@@ -1,6 +1,170 @@
 import { NextResponse } from "next/server";
-import { getDb, toPlain, toPlainArray } from "@/lib/db";
+import { DbClient, getDb, toPlain, toPlainArray } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { sendAdminEventReviewAlertEmail } from "@/lib/email";
+
+export interface EditableTierInput {
+  id?: number;
+  name: string;
+  description: string;
+  price_ngn: number;
+  quantity_total: number;
+  perks: string[];
+}
+
+export interface StagedEventChanges {
+  title: string;
+  tagline: string;
+  description: string;
+  vibe: string;
+  city: string;
+  venue: string;
+  address: string;
+  event_date: string;
+  doors_open: string;
+  cover_image: string;
+  highlights: string[];
+  tiers?: EditableTierInput[];
+  submitted_at?: string;
+  submitted_by?: string;
+}
+
+function parseArr(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map((x) => String(x).trim()).filter(Boolean);
+  if (typeof raw !== "string") return [];
+  try {
+    const p = JSON.parse(raw);
+    return Array.isArray(p) ? p.map((x) => String(x).trim()).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function parsePendingChanges(raw: unknown): StagedEventChanges | null {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const parsed = JSON.parse(raw) as StagedEventChanges;
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function sanitizeTierInputs(rawTiers: unknown): EditableTierInput[] | undefined {
+  if (!Array.isArray(rawTiers) || rawTiers.length === 0) return undefined;
+  return rawTiers.map((t: Record<string, unknown>) => ({
+    id: t.id ? Number(t.id) : undefined,
+    name: String(t.name || "Standard Pass").trim(),
+    description: String(t.description || "").trim(),
+    price_ngn: Math.max(0, Math.round(Number(t.price_ngn) || 0)),
+    quantity_total: Math.max(1, Math.round(Number(t.quantity_total) || 50)),
+    perks: parseArr(t.perks),
+  }));
+}
+
+function normalizeEventDate(rawDate: unknown, fallbackIso: string): string {
+  const str = String(rawDate || "").trim();
+  if (!str) return fallbackIso;
+  const parsed = new Date(str);
+  if (Number.isNaN(parsed.getTime())) return fallbackIso;
+  return parsed.toISOString();
+}
+
+async function applyEventChanges(
+  db: DbClient,
+  eventId: number,
+  current: Record<string, unknown>,
+  changes: Partial<StagedEventChanges>
+) {
+  const nextTitle = changes.title?.trim() || String(current.title);
+  const nextTagline =
+    changes.tagline !== undefined ? changes.tagline.trim() : String(current.tagline || "");
+  const nextDescription =
+    changes.description !== undefined
+      ? changes.description.trim()
+      : String(current.description || "");
+  const nextVibe = changes.vibe?.trim() || String(current.vibe || "Live Music");
+  const nextCity = changes.city?.trim() || String(current.city || "Lagos");
+  const nextVenue = changes.venue?.trim() || String(current.venue || "");
+  const nextAddress =
+    changes.address !== undefined ? changes.address.trim() : String(current.address || "");
+  const nextDate = normalizeEventDate(changes.event_date, String(current.event_date));
+  const nextDoors = changes.doors_open?.trim() || String(current.doors_open || "6:00 PM");
+  const nextCover = changes.cover_image?.trim() || String(current.cover_image || "/images/hero-concert.jpg");
+  const nextHighlights =
+    changes.highlights !== undefined
+      ? JSON.stringify(changes.highlights)
+      : String(current.highlights_json || "[]");
+
+  await db.run(
+    `UPDATE events
+     SET title = ?,
+         tagline = ?,
+         description = ?,
+         vibe = ?,
+         city = ?,
+         venue = ?,
+         address = ?,
+         event_date = ?,
+         doors_open = ?,
+         cover_image = ?,
+         highlights_json = ?
+     WHERE id = ?`,
+    nextTitle,
+    nextTagline,
+    nextDescription,
+    nextVibe,
+    nextCity,
+    nextVenue,
+    nextAddress,
+    nextDate,
+    nextDoors,
+    nextCover,
+    nextHighlights,
+    eventId
+  );
+
+  if (changes.tiers && changes.tiers.length > 0) {
+    const existingTiers = await db.all<{ id: number; quantity_sold: number }>(
+      "SELECT id, quantity_sold FROM ticket_tiers WHERE event_id = ?",
+      eventId
+    );
+    const soldMap = new Map(existingTiers.map((t) => [Number(t.id), Number(t.quantity_sold)]));
+
+    for (const tier of changes.tiers) {
+      const perksJson = JSON.stringify(
+        tier.perks.length > 0 ? tier.perks : ["Instant QR Entry"]
+      );
+      if (tier.id && soldMap.has(tier.id)) {
+        const minAllowed = Math.max(1, soldMap.get(tier.id) || 0);
+        const safeTotal = Math.max(minAllowed, tier.quantity_total);
+        await db.run(
+          `UPDATE ticket_tiers
+           SET name = ?, description = ?, price_ngn = ?, quantity_total = ?, perks_json = ?
+           WHERE id = ? AND event_id = ?`,
+          tier.name,
+          tier.description,
+          tier.price_ngn,
+          safeTotal,
+          perksJson,
+          tier.id,
+          eventId
+        );
+      } else {
+        await db.run(
+          `INSERT INTO ticket_tiers (event_id, name, description, price_ngn, quantity_total, quantity_sold, perks_json)
+           VALUES (?, ?, ?, ?, ?, 0, ?)`,
+          eventId,
+          tier.name,
+          tier.description,
+          tier.price_ngn,
+          Math.max(1, tier.quantity_total),
+          perksJson
+        );
+      }
+    }
+  }
+}
 
 export async function GET(
   _req: Request,
@@ -24,6 +188,9 @@ export async function GET(
     }
 
     const ev = toPlain<Record<string, unknown>>(row);
+    const canSeeReviewState =
+      user && (user.role === "admin" || Number(ev.organizer_id) === Number(user.id));
+
     const tiers = toPlainArray<Record<string, unknown>>(
       await db.all(
         "SELECT * FROM ticket_tiers WHERE event_id = ? ORDER BY price_ngn ASC",
@@ -45,9 +212,16 @@ export async function GET(
       saved = Boolean(s);
     }
 
+    const pendingChanges = canSeeReviewState
+      ? parsePendingChanges(ev.pending_changes_json)
+      : null;
+
     return NextResponse.json({
       event: {
         ...ev,
+        pending_changes_json: canSeeReviewState ? ev.pending_changes_json : null,
+        pending_changes: pendingChanges,
+        review_note: canSeeReviewState ? ev.review_note || "" : "",
         highlights: parseArr(ev.highlights_json),
         tiers,
         saved,
@@ -75,63 +249,173 @@ export async function PATCH(
     if (!existingRow) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
     }
-    const existing = toPlain<{ id: number; organizer_id: number; status: string; featured: number }>(existingRow);
+    const existing = toPlain<Record<string, unknown>>(existingRow);
+    const eventId = Number(existing.id);
 
-    if (user.role !== "admin" && existing.organizer_id !== user.id) {
+    if (user.role !== "admin" && Number(existing.organizer_id) !== user.id) {
       return NextResponse.json({ error: "Not authorized to modify this event." }, { status: 403 });
     }
 
     const body = await req.json();
 
+    // ==================== ADMIN ACTIONS ====================
     if (user.role === "admin") {
+      // 1. Explicit review decision on pending changes or pending new event
+      if (body.review_action === "approve") {
+        const staged = parsePendingChanges(existing.pending_changes_json);
+        if (staged) {
+          await applyEventChanges(db, eventId, existing, staged);
+        }
+        await db.run(
+          "UPDATE events SET status = 'published', pending_changes_json = NULL, review_note = '' WHERE id = ?",
+          eventId
+        );
+        return NextResponse.json({
+          ok: true,
+          message: staged
+            ? "Proposed changes approved and published live."
+            : "Event approved and published live.",
+        });
+      }
+
+      if (body.review_action === "reject") {
+        const note = String(body.review_note || "Changes not approved by No Stress HQ.").trim();
+        const hadPendingChanges = Boolean(parsePendingChanges(existing.pending_changes_json));
+        const nextStatus =
+          !hadPendingChanges && existing.status === "pending"
+            ? "suspended"
+            : String(existing.status);
+
+        await db.run(
+          "UPDATE events SET status = ?, pending_changes_json = NULL, review_note = ? WHERE id = ?",
+          nextStatus,
+          note,
+          eventId
+        );
+        return NextResponse.json({
+          ok: true,
+          message: hadPendingChanges
+            ? "Proposed changes rejected. Live event remains unchanged."
+            : "Pending event rejected and paused.",
+        });
+      }
+
+      // 2. Direct moderation toggles (status / featured)
       const nextStatus =
         body.status && ["published", "pending", "suspended"].includes(body.status)
-          ? body.status
-          : existing.status;
+          ? String(body.status)
+          : String(existing.status);
       const nextFeatured =
         typeof body.featured === "boolean"
           ? body.featured
             ? 1
             : 0
-          : existing.featured;
+          : Number(existing.featured || 0);
 
       await db.run(
         "UPDATE events SET status = ?, featured = ? WHERE id = ?",
         nextStatus,
         nextFeatured,
-        existing.id
+        eventId
+      );
+
+      // 3. Direct full event + tiers edit by Admin
+      const hasDetailFields =
+        body.title !== undefined ||
+        body.tagline !== undefined ||
+        body.description !== undefined ||
+        body.vibe !== undefined ||
+        body.city !== undefined ||
+        body.venue !== undefined ||
+        body.address !== undefined ||
+        body.event_date !== undefined ||
+        body.doors_open !== undefined ||
+        body.cover_image !== undefined ||
+        body.highlights !== undefined ||
+        body.tiers !== undefined;
+
+      if (hasDetailFields) {
+        await applyEventChanges(db, eventId, existing, {
+          title: body.title !== undefined ? String(body.title) : undefined,
+          tagline: body.tagline !== undefined ? String(body.tagline) : undefined,
+          description: body.description !== undefined ? String(body.description) : undefined,
+          vibe: body.vibe !== undefined ? String(body.vibe) : undefined,
+          city: body.city !== undefined ? String(body.city) : undefined,
+          venue: body.venue !== undefined ? String(body.venue) : undefined,
+          address: body.address !== undefined ? String(body.address) : undefined,
+          event_date: body.event_date !== undefined ? String(body.event_date) : undefined,
+          doors_open: body.doors_open !== undefined ? String(body.doors_open) : undefined,
+          cover_image: body.cover_image !== undefined ? String(body.cover_image) : undefined,
+          highlights: body.highlights !== undefined ? parseArr(body.highlights) : undefined,
+          tiers: sanitizeTierInputs(body.tiers),
+        });
+
+        if (body.clear_pending) {
+          await db.run(
+            "UPDATE events SET pending_changes_json = NULL, review_note = '' WHERE id = ?",
+            eventId
+          );
+        }
+      }
+
+      return NextResponse.json({
+        ok: true,
+        message: "Event updated successfully.",
+      });
+    }
+
+    // ==================== ORGANIZER STAGED EDIT (REQUIRES ADMIN REVIEW) ====================
+    const stagedPayload: StagedEventChanges = {
+      title: String(body.title ?? existing.title).trim(),
+      tagline: String(body.tagline ?? existing.tagline ?? "").trim(),
+      description: String(body.description ?? existing.description ?? "").trim(),
+      vibe: String(body.vibe ?? existing.vibe ?? "Live Music").trim(),
+      city: String(body.city ?? existing.city ?? "Lagos").trim(),
+      venue: String(body.venue ?? existing.venue ?? "").trim(),
+      address: String(body.address ?? existing.address ?? "").trim(),
+      event_date: normalizeEventDate(body.event_date, String(existing.event_date)),
+      doors_open: String(body.doors_open ?? existing.doors_open ?? "6:00 PM").trim(),
+      cover_image: String(
+        body.cover_image ?? existing.cover_image ?? "/images/hero-concert.jpg"
+      ).trim(),
+      highlights:
+        body.highlights !== undefined
+          ? parseArr(body.highlights)
+          : parseArr(existing.highlights_json),
+      tiers: sanitizeTierInputs(body.tiers),
+      submitted_at: new Date().toISOString(),
+      submitted_by: user.organization_name || user.name,
+    };
+
+    if (!stagedPayload.title || !stagedPayload.venue || !stagedPayload.description) {
+      return NextResponse.json(
+        { error: "Title, venue, and description are required." },
+        { status: 400 }
       );
     }
 
-    if (body.title || body.venue || body.description) {
-      await db.run(
-        `UPDATE events
-         SET title = COALESCE(?, title),
-             tagline = COALESCE(?, tagline),
-             venue = COALESCE(?, venue),
-             description = COALESCE(?, description)
-         WHERE id = ?`,
-        body.title ?? null,
-        body.tagline ?? null,
-        body.venue ?? null,
-        body.description ?? null,
-        existing.id
-      );
-    }
+    await db.run(
+      "UPDATE events SET pending_changes_json = ?, review_note = '' WHERE id = ?",
+      JSON.stringify(stagedPayload),
+      eventId
+    );
 
-    return NextResponse.json({ ok: true });
+    await sendAdminEventReviewAlertEmail({
+      kind: "event_edit",
+      eventTitle: stagedPayload.title,
+      organizerName: user.organization_name || user.name,
+      organizerEmail: user.email,
+      city: stagedPayload.city,
+      venue: stagedPayload.venue,
+    });
+
+    return NextResponse.json({
+      ok: true,
+      pendingReview: true,
+      message: "Changes submitted for Admin review. Live event stays unchanged until approved.",
+    });
   } catch (error) {
     console.error("PATCH /api/events/[slug] error:", error);
     return NextResponse.json({ error: "Failed to update event." }, { status: 500 });
-  }
-}
-
-function parseArr(raw: unknown): string[] {
-  if (typeof raw !== "string") return [];
-  try {
-    const p = JSON.parse(raw);
-    return Array.isArray(p) ? p.map(String) : [];
-  } catch {
-    return [];
   }
 }

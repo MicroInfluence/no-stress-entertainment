@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, toPlain } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { extractTicketCode } from "@/lib/qr";
 
 export async function POST(req: Request) {
   try {
@@ -13,20 +14,9 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const rawCode = String(body.ticket_code || "").trim().toUpperCase();
-    if (!rawCode) {
-      return NextResponse.json({ error: "Enter or scan a ticket code." }, { status: 400 });
-    }
-
-    // Allow pasting full QR JSON payload or plain NSE-XXXX-XXXX code
-    let ticketCode = rawCode;
-    if (rawCode.startsWith("{")) {
-      try {
-        const parsed = JSON.parse(String(body.ticket_code));
-        if (parsed.code) ticketCode = String(parsed.code).trim().toUpperCase();
-      } catch {
-        // fallback to raw
-      }
+    const ticketCode = extractTicketCode(String(body.ticket_code || ""));
+    if (!ticketCode) {
+      return NextResponse.json({ error: "Enter or scan a valid ticket code." }, { status: 400 });
     }
 
     const db = await getDb();

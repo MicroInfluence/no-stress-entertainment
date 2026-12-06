@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { getDb, toPlain, toPlainArray } from "./db";
 import { generateTicketCode } from "./format";
+import { sendTicketConfirmationEmail } from "./email";
 
 export function isLivePaystackConfigured(): boolean {
   const key = process.env.PAYSTACK_SECRET_KEY?.trim() || "";
@@ -245,5 +246,45 @@ export async function fulfillPaidOrder(
   const tickets = toPlainArray<Record<string, unknown>>(
     await db.all("SELECT * FROM tickets WHERE order_id = ?", Number(order.id))
   );
+
+  // Send official ticket confirmation email with scannable QR passes (non-blocking on failure)
+  try {
+    const eventInfo = await db.first<{
+      title: string;
+      event_date: string;
+      doors_open: string;
+      venue: string;
+      city: string;
+    }>(
+      "SELECT title, event_date, doors_open, venue, city FROM events WHERE id = ?",
+      Number(order.event_id)
+    );
+    const tierInfo = await db.first<{ name: string }>(
+      "SELECT name FROM ticket_tiers WHERE id = ?",
+      Number(order.tier_id)
+    );
+    if (eventInfo && updatedOrder.buyer_email) {
+      await sendTicketConfirmationEmail({
+        buyerName: String(updatedOrder.buyer_name || "Guest"),
+        buyerEmail: String(updatedOrder.buyer_email),
+        orderReference: String(updatedOrder.reference),
+        eventTitle: String(eventInfo.title || "No Stress Event"),
+        eventDate: String(eventInfo.event_date || ""),
+        doorsOpen: String(eventInfo.doors_open || ""),
+        venue: String(eventInfo.venue || ""),
+        city: String(eventInfo.city || ""),
+        tierName: String(tierInfo?.name || "General Entry"),
+        quantity: Number(updatedOrder.quantity || tickets.length || 1),
+        totalNgn: Number(updatedOrder.total_ngn || 0),
+        tickets: tickets.map((t) => ({
+          ticket_code: String(t.ticket_code),
+          holder_name: String(t.holder_name || updatedOrder.buyer_name || "Guest"),
+        })),
+      });
+    }
+  } catch (emailErr) {
+    console.error("Ticket confirmation email error:", emailErr);
+  }
+
   return { order: updatedOrder, tickets, alreadyFulfilled: false };
 }

@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getMediaBucket } from "@/lib/db";
+import { getDb, getMediaBucket } from "@/lib/db";
 
 const ALLOWED_TYPES = new Set([
   "image/jpeg",
@@ -9,26 +9,16 @@ const ALLOWED_TYPES = new Set([
   "image/webp",
   "image/avif",
 ]);
-const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_R2_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_D1_BYTES = 1.5 * 1024 * 1024; // 1.5 MB fallback when R2 not yet enabled
 
 export async function POST(req: Request) {
   try {
     const user = await getCurrentUser();
     if (!user || (user.role !== "organizer" && user.role !== "admin")) {
       return NextResponse.json(
-        { error: "Organizer or Admin account required to upload event media." },
+        { error: "Organizer or Admin account required to upload event cover photos." },
         { status: 403 }
-      );
-    }
-
-    const bucket = await getMediaBucket();
-    if (!bucket) {
-      return NextResponse.json(
-        {
-          error:
-            "Cloudflare R2 bucket `MEDIA_BUCKET` is not bound yet. Enable R2 in the Cloudflare Dashboard and uncomment `r2_buckets` in wrangler.jsonc.",
-        },
-        { status: 503 }
       );
     }
 
@@ -40,41 +30,62 @@ export async function POST(req: Request) {
 
     if (!ALLOWED_TYPES.has(file.type)) {
       return NextResponse.json(
-        { error: "Unsupported image type. Use JPG, PNG, WebP, or AVIF." },
+        { error: "Unsupported image type. Upload JPG, PNG, WebP, or AVIF." },
         { status: 400 }
       );
     }
 
-    if (file.size > MAX_BYTES) {
+    const bucket = await getMediaBucket();
+    const maxAllowed = bucket ? MAX_R2_BYTES : MAX_D1_BYTES;
+    if (file.size > maxAllowed) {
       return NextResponse.json(
-        { error: "Image exceeds 5 MB limit." },
+        {
+          error: bucket
+            ? "Image exceeds 5 MB limit."
+            : "Image exceeds 1.5 MB limit. Try a slightly smaller JPG/WebP.",
+        },
         { status: 400 }
       );
     }
 
     const ext = file.type.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
     const key = `posters/${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
+    const arrayBuffer = await file.arrayBuffer();
 
-    await bucket.put(key, await file.arrayBuffer(), {
-      httpMetadata: {
-        contentType: file.type,
-        cacheControl: "public, max-age=31536000, immutable",
-      },
-      customMetadata: {
-        uploadedBy: String(user.id),
-      },
-    });
+    if (bucket) {
+      await bucket.put(key, arrayBuffer, {
+        httpMetadata: {
+          contentType: file.type,
+          cacheControl: "public, max-age=31536000, immutable",
+        },
+        customMetadata: {
+          uploadedBy: String(user.id),
+        },
+      });
+    } else {
+      const db = await getDb();
+      const base64 = Buffer.from(arrayBuffer).toString("base64");
+      await db.run(
+        `INSERT INTO media_assets (key, content_type, data_base64, uploaded_by)
+         VALUES (?, ?, ?, ?)`,
+        key,
+        file.type,
+        base64,
+        user.id
+      );
+    }
 
     return NextResponse.json(
       {
         ok: true,
         key,
         url: `/api/media/${key}`,
+        storage: bucket ? "r2" : "d1",
       },
       { status: 201 }
     );
   } catch (error) {
-    console.error("R2 upload error:", error);
-    return NextResponse.json({ error: "Failed to upload media." }, { status: 500 });
+    console.error("Media upload error:", error);
+    return NextResponse.json({ error: "Failed to upload cover photo." }, { status: 500 });
   }
 }

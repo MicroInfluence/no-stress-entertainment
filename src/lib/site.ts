@@ -2,7 +2,7 @@ export const SITE_NAME = "No Stress Entertainment";
 export const SITE_SHORT_NAME = "NSE";
 export const SITE_TAGLINE = "Live Nights. Zero Stress.";
 export const SITE_DESCRIPTION =
-  "Discover concerts, rooftop nights, stand-up comedy, and VIP experiences across Nigeria. Book seamlessly and walk straight in with instant scannable QR e-tickets.";
+  "Discover parties, club nights, concerts, live music, and VIP tables across Nigeria. Book seamlessly and walk straight in with instant scannable QR e-tickets.";
 
 export const NIGERIA_CITIES = [
   "Abuja",

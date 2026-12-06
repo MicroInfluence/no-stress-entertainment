@@ -73,13 +73,14 @@ export async function generateMetadata(): Promise<Metadata> {
     keywords: [
       "No Stress Entertainment",
       "NSE",
-      "Nigeria events",
+      "Nigeria parties",
+      "Nigeria clubs",
+      "club nights Nigeria",
       "Nigeria concerts",
       "Vickijazz Live 2.0",
       "Nigeria event tickets",
-      "Afrobeats concerts",
       "QR e-tickets",
-      "VIP experiences Nigeria",
+      "VIP tables Nigeria",
     ],
     authors: [
       { name: SITE_NAME, url: siteUrl },
@@ -150,8 +151,8 @@ export default async function RootLayout({
               alternateName: "NSE",
               url: siteUrl,
               logo: `${siteUrl}/apple-icon`,
-              email: "hello@nostress.ng",
-              telephone: "+2348091112233",
+              email: "info@nostressentertainment.com",
+              telephone: "+2348147357287",
               address: {
                 "@type": "PostalAddress",
                 addressLocality: "Nigeria",

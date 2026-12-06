@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { sendAdminContactAlertEmail } from "@/lib/email";
 
 export async function POST(req: Request) {
   try {
@@ -30,6 +31,15 @@ export async function POST(req: Request) {
       subject,
       message
     );
+
+    await sendAdminContactAlertEmail({
+      name,
+      email,
+      phone,
+      subject,
+      message,
+      channel,
+    });
 
     return NextResponse.json(
       {

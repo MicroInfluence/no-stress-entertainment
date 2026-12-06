@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, toPlainArray } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { slugify } from "@/lib/format";
+import { sendAdminEventReviewAlertEmail } from "@/lib/email";
 
 export async function GET(req: Request) {
   try {
@@ -105,21 +106,21 @@ export async function POST(req: Request) {
     const title = String(body.title || "").trim();
     const tagline = String(body.tagline || "").trim();
     const description = String(body.description || "").trim();
-    const vibe = String(body.vibe || "Turn Up").trim();
+    const vibe = String(body.vibe || "Parties").trim();
     const city = String(body.city || "Lagos").trim();
     const venue = String(body.venue || "").trim();
     const address = String(body.address || "").trim();
     const eventDate = String(body.event_date || "").trim();
-    const doorsOpen = String(body.doors_open || "7:00 PM").trim();
-    const coverImage = String(body.cover_image || "/images/hero-concert.jpg").trim();
+    const doorsOpen = String(body.doors_open || "8:00 PM").trim();
+    const coverImage = String(body.cover_image || "").trim();
     const highlights = Array.isArray(body.highlights)
       ? body.highlights.map((h: unknown) => String(h).trim()).filter(Boolean)
       : [];
     const tiers = Array.isArray(body.tiers) ? body.tiers : [];
 
-    if (!title || !venue || !eventDate || !description || tiers.length === 0) {
+    if (!title || !venue || !eventDate || !description || !coverImage || tiers.length === 0) {
       return NextResponse.json(
-        { error: "Title, venue, date, description, and at least one ticket tier are required." },
+        { error: "Title, venue, date, description, cover photo, and at least one ticket tier are required." },
         { status: 400 }
       );
     }
@@ -131,7 +132,8 @@ export async function POST(req: Request) {
       slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
     }
 
-    const initialStatus = user.role === "admin" || user.verified ? "published" : "pending";
+    // Every organizer-submitted event requires Admin review before publishing
+    const initialStatus = user.role === "admin" ? "published" : "pending";
 
     const evRes = await db.run(
       `INSERT INTO events (slug, organizer_id, title, tagline, description, vibe, city, venue, address, event_date, doors_open, cover_image, featured, status, highlights_json)
@@ -172,6 +174,17 @@ export async function POST(req: Request) {
         qty,
         JSON.stringify(perks)
       );
+    }
+
+    if (initialStatus === "pending") {
+      await sendAdminEventReviewAlertEmail({
+        kind: "new_event",
+        eventTitle: title,
+        organizerName: user.organization_name || user.name,
+        organizerEmail: user.email,
+        city,
+        venue,
+      });
     }
 
     return NextResponse.json({ ok: true, slug, eventId, status: initialStatus }, { status: 201 });

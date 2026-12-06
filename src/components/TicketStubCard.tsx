@@ -68,6 +68,12 @@ export function TicketStubCard({ ticket }: { ticket: TicketItemData }) {
     pushToast(`Copied ticket code ${ticket.ticket_code}`);
   }
 
+  function copyTicketLink() {
+    const url = `${window.location.origin}/tickets/${encodeURIComponent(ticket.ticket_code)}`;
+    navigator.clipboard?.writeText(url);
+    pushToast("Unique ticket link copied!");
+  }
+
   const isCheckedIn = Number(ticket.checked_in) === 1;
   const variant = getTierVariant(ticket.tier_name);
   const shortDate = formatNumericDate(ticket.event_date);
@@ -219,6 +225,9 @@ export function TicketStubCard({ ticket }: { ticket: TicketItemData }) {
           {ticket.order_reference ? ` · Ref ${ticket.order_reference}` : ""}
         </span>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" className="btn btn-outline btn-sm" onClick={copyTicketLink}>
+            Copy Ticket Link
+          </button>
           <button type="button" className="btn btn-outline btn-sm" onClick={copyCode}>
             Copy Code
           </button>

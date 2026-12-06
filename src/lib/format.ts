@@ -73,21 +73,11 @@ export function generatePaystackReference(): string {
 }
 
 export const EVENT_VIBES = [
-  "Turn Up",
+  "Parties",
+  "Clubs",
   "Live Music",
-  "Comedy",
-  "Chill",
+  "Concerts",
   "VIP",
 ] as const;
 
 export type EventVibe = (typeof EVENT_VIBES)[number];
-
-export const CURATED_COVERS = [
-  { label: "Vickijazz Live 2.0 Poster", url: "/images/event-vickijazz-live-2.jpg" },
-  { label: "Blue Wave Concert Stage", url: "/images/hero-concert.jpg" },
-  { label: "Skyline Rooftop DJ Night", url: "/images/event-turnup.jpg" },
-  { label: "Spotlight Comedy Theater", url: "/images/event-comedy.jpg" },
-  { label: "Oceanfront White Cabana", url: "/images/event-chill.jpg" },
-  { label: "Afro-Brass Live Band", url: "/images/event-live-music.jpg" },
-  { label: "Black & White Culture Gala", url: "/images/event-vip-gala.jpg" },
-];

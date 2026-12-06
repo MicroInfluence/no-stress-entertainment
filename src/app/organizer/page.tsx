@@ -2,10 +2,12 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/components/AuthContext";
+import { CoverImageUpload } from "@/components/CoverImageUpload";
+import { EventEditorModal } from "@/components/EventEditorModal";
+import { QrCameraScanner } from "@/components/QrCameraScanner";
 import { buildPortalUrl, getPortalDisplayDomain } from "@/lib/subdomains";
 import { NIGERIA_CITIES } from "@/lib/site";
 import {
-  CURATED_COVERS,
   EVENT_VIBES,
   formatDateTimeShort,
   formatEventDate,
@@ -43,6 +45,8 @@ interface OrganizerOverview {
     total_capacity: number;
     total_sold: number;
     gross_revenue_ngn: number;
+    pending_changes_json?: string | null;
+    review_note?: string;
   }>;
   attendees: Array<{
     id: number;
@@ -83,12 +87,13 @@ export default function OrganizerPage() {
   const [tab, setTab] = useState<"events" | "create" | "checkin" | "payouts">("events");
   const [data, setData] = useState<OrganizerOverview | null>(null);
   const [loading, setLoading] = useState(false);
+  const [editingSlug, setEditingSlug] = useState<string | null>(null);
 
   // Create Event Form State
   const [title, setTitle] = useState("");
   const [tagline, setTagline] = useState("");
   const [description, setDescription] = useState("");
-  const [vibe, setVibe] = useState<string>("Live Music");
+  const [vibe, setVibe] = useState<string>("Parties");
   const [city, setCity] = useState("Lagos");
   const [venue, setVenue] = useState("");
   const [address, setAddress] = useState("");
@@ -96,10 +101,10 @@ export default function OrganizerPage() {
     const d = new Date(Date.now() + 14 * 86400 * 1000);
     return d.toISOString().slice(0, 16);
   });
-  const [doorsOpen, setDoorsOpen] = useState("7:00 PM");
-  const [coverImage, setCoverImage] = useState(CURATED_COVERS[0].url);
+  const [doorsOpen, setDoorsOpen] = useState("9:00 PM");
+  const [coverImage, setCoverImage] = useState("");
   const [highlightsText, setHighlightsText] = useState(
-    "Express QR Gate Entry, Live Headliners, Curated Cocktail Bar"
+    "Express QR Gate Entry, Top DJs, VIP Bottle Service"
   );
   const [tiers, setTiers] = useState([
     { name: "Standard Wave", description: "General arena entry", price_ngn: 12000, quantity_total: 200, perks: "Instant QR Pass, Arena Access" },
@@ -147,6 +152,10 @@ export default function OrganizerPage() {
 
   async function handleCreateEvent(e: React.FormEvent) {
     e.preventDefault();
+    if (!coverImage.trim()) {
+      pushToast("Please upload a cover photo / flyer for your event.", "error");
+      return;
+    }
     setCreating(true);
     try {
       const res = await fetch("/api/events", {
@@ -632,23 +641,50 @@ export default function OrganizerPage() {
                                 {formatNaira(Number(ev.gross_revenue_ngn))}
                               </td>
                               <td>
-                                <span
-                                  className={`badge ${
-                                    ev.status === "published" ? "badge-success" : "badge-warning"
-                                  }`}
-                                >
-                                  {ev.status.toUpperCase()}
-                                </span>
+                                <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
+                                  <span
+                                    className={`badge ${
+                                      ev.status === "published"
+                                        ? "badge-success"
+                                        : ev.status === "pending"
+                                        ? "badge-warning"
+                                        : "badge-danger"
+                                    }`}
+                                  >
+                                    {ev.status === "pending"
+                                      ? "PENDING REVIEW"
+                                      : ev.status.toUpperCase()}
+                                  </span>
+                                  {ev.pending_changes_json && ev.pending_changes_json.trim().length > 0 && (
+                                    <span className="badge badge-warning">
+                                      EDITS PENDING REVIEW
+                                    </span>
+                                  )}
+                                  {ev.review_note && (
+                                    <span style={{ fontSize: 11, color: "var(--nse-danger)", maxWidth: 180 }}>
+                                      Admin note: {ev.review_note}
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td>
-                                <a
-                                  href={buildPortalUrl("public", host, `/events/${ev.slug}`)}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="btn btn-outline btn-sm"
-                                >
-                                  View
-                                </a>
+                                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                                  <button
+                                    type="button"
+                                    className="btn btn-black btn-sm"
+                                    onClick={() => setEditingSlug(ev.slug)}
+                                  >
+                                    Edit Details
+                                  </button>
+                                  <a
+                                    href={buildPortalUrl("public", host, `/events/${ev.slug}`)}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="btn btn-outline btn-sm"
+                                  >
+                                    View
+                                  </a>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -664,7 +700,7 @@ export default function OrganizerPage() {
                 <div className="panel" style={{ maxWidth: 820 }}>
                   <h2 style={{ fontSize: 22, marginBottom: 6 }}>Publish a New Ticketed Experience</h2>
                   <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 20 }}>
-                    Verified organizers go live immediately with automated NGN checkout and QR pass minting.
+                    Every new event and edit request goes through No Stress HQ Admin review before publishing live.
                   </p>
 
                   <form onSubmit={handleCreateEvent}>
@@ -676,7 +712,7 @@ export default function OrganizerPage() {
                           required
                           value={title}
                           onChange={(e) => setTitle(e.target.value)}
-                          placeholder="e.g. Electric Lagoon Boat Party"
+                          placeholder="e.g. Saturday Shutdown Party"
                         />
                       </div>
                       <div className="form-group">
@@ -685,7 +721,7 @@ export default function OrganizerPage() {
                           className="input"
                           value={tagline}
                           onChange={(e) => setTagline(e.target.value)}
-                          placeholder="Sunset cruise, top DJs, zero queues."
+                          placeholder="Top DJs, bottle service, zero gate queues."
                         />
                       </div>
                     </div>
@@ -765,20 +801,12 @@ export default function OrganizerPage() {
                       </div>
                     </div>
 
-                    <div className="form-group">
-                      <label className="form-label">Cover Artwork Preset</label>
-                      <select
-                        className="select"
-                        value={coverImage}
-                        onChange={(e) => setCoverImage(e.target.value)}
-                      >
-                        {CURATED_COVERS.map((c) => (
-                          <option key={c.url} value={c.url}>
-                            {c.label} ({c.url})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    <CoverImageUpload
+                      value={coverImage}
+                      onChange={setCoverImage}
+                      required
+                      label="Event Cover Photo / Flyer"
+                    />
 
                     <div className="form-group">
                       <label className="form-label">Full Event Description</label>
@@ -931,9 +959,16 @@ export default function OrganizerPage() {
                 <div className="split-grid">
                   <div className="panel">
                     <h2 style={{ fontSize: 20, marginBottom: 6 }}>Live QR Gate Scanner / Verifier</h2>
-                    <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 16 }}>
-                      Scan a guest&apos;s QR code or enter their <code className="mono">NSE-XXXX-XXXX</code> serial to validate entry in real time.
+                    <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 14 }}>
+                      Scan a guest&apos;s QR ticket with your camera or enter their <code className="mono">NSE-XXXX-XXXX</code> code to verify entry in real time.
                     </p>
+
+                    <QrCameraScanner
+                      onDetected={(decoded) => {
+                        setScanCode(decoded);
+                        handleVerifyGate(decoded);
+                      }}
+                    />
 
                     <div style={{ display: "flex", gap: 10 }}>
                       <input
@@ -1135,6 +1170,17 @@ export default function OrganizerPage() {
           )}
         </div>
       </section>
+
+      <EventEditorModal
+        slug={editingSlug}
+        mode="organizer"
+        onClose={() => setEditingSlug(null)}
+        onSaved={(msg) => {
+          setEditingSlug(null);
+          pushToast(msg);
+          loadDashboard();
+        }}
+      />
     </main>
   );
 }

@@ -70,6 +70,18 @@ export async function GET() {
       .reduce((s, o) => s + Number(o.service_fee_ngn || 0), 0);
     const estimatedPlatformFees = Math.max(paidOrderFees, Math.round(catalogGmv * 0.05));
 
+    const pendingReviews = events.filter(
+      (e) =>
+        e.status === "pending" ||
+        (typeof e.pending_changes_json === "string" && e.pending_changes_json.trim().length > 0)
+    ).length;
+
+    const pendingTransfers = orders.filter(
+      (o) =>
+        o.payment_status === "awaiting_verification" ||
+        o.payment_status === "pending_transfer"
+    ).length;
+
     return NextResponse.json({
       paystackLiveMode: isLivePaystackConfigured(),
       kpis: {
@@ -79,6 +91,8 @@ export async function GET() {
         totalTicketsIssued: ticketCount,
         activeSubscribers: subscribers.filter((s) => s.status === "active").length,
         unreadMessages: messages.filter((m) => m.status === "unread").length,
+        pendingReviews,
+        pendingTransfers,
       },
       events,
       organizers,

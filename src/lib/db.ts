@@ -52,7 +52,7 @@ const SCHEMA_STATEMENTS = [
     title TEXT NOT NULL,
     tagline TEXT NOT NULL DEFAULT '',
     description TEXT NOT NULL,
-    vibe TEXT NOT NULL DEFAULT 'Turn Up',
+    vibe TEXT NOT NULL DEFAULT 'Parties',
     city TEXT NOT NULL DEFAULT 'Lagos',
     venue TEXT NOT NULL,
     address TEXT NOT NULL DEFAULT '',
@@ -62,6 +62,8 @@ const SCHEMA_STATEMENTS = [
     featured INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'published',
     highlights_json TEXT NOT NULL DEFAULT '[]',
+    pending_changes_json TEXT DEFAULT NULL,
+    review_note TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (organizer_id) REFERENCES users(id)
   )`,
@@ -91,8 +93,12 @@ const SCHEMA_STATEMENTS = [
     total_ngn INTEGER NOT NULL,
     currency TEXT NOT NULL DEFAULT 'NGN',
     payment_status TEXT NOT NULL DEFAULT 'pending',
-    payment_channel TEXT NOT NULL DEFAULT 'paystack',
+    payment_channel TEXT NOT NULL DEFAULT 'bank_transfer',
     paystack_access_code TEXT DEFAULT '',
+    transfer_bank TEXT NOT NULL DEFAULT '',
+    transfer_sender_name TEXT NOT NULL DEFAULT '',
+    transfer_note TEXT NOT NULL DEFAULT '',
+    transfer_receipt_url TEXT NOT NULL DEFAULT '',
     paid_at TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (user_id) REFERENCES users(id),
@@ -175,6 +181,13 @@ const SCHEMA_STATEMENTS = [
     processed INTEGER NOT NULL DEFAULT 1,
     received_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
+  `CREATE TABLE IF NOT EXISTS media_assets (
+    key TEXT PRIMARY KEY,
+    content_type TEXT NOT NULL,
+    data_base64 TEXT NOT NULL,
+    uploaded_by INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_events_status_featured_date ON events (status, featured DESC, event_date ASC)`,
   `CREATE INDEX IF NOT EXISTS idx_ticket_tiers_event_id ON ticket_tiers (event_id)`,
   `CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders (user_id)`,
@@ -199,6 +212,55 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
     needsInit = true;
   }
 
+  // Ensure review and bank transfer columns exist on pre-existing D1 databases
+  if (!needsInit) {
+    try {
+      await d1.prepare("SELECT pending_changes_json, review_note FROM events LIMIT 1").first();
+    } catch {
+      try {
+        await d1.prepare("ALTER TABLE events ADD COLUMN pending_changes_json TEXT DEFAULT NULL").run();
+      } catch {
+        // Column already exists
+      }
+      try {
+        await d1.prepare("ALTER TABLE events ADD COLUMN review_note TEXT NOT NULL DEFAULT ''").run();
+      } catch {
+        // Column already exists
+      }
+    }
+    try {
+      await d1.prepare("SELECT transfer_bank, transfer_sender_name, transfer_note, transfer_receipt_url FROM orders LIMIT 1").first();
+    } catch {
+      for (const col of [
+        "ALTER TABLE orders ADD COLUMN transfer_bank TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE orders ADD COLUMN transfer_sender_name TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE orders ADD COLUMN transfer_note TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE orders ADD COLUMN transfer_receipt_url TEXT NOT NULL DEFAULT ''",
+      ]) {
+        try {
+          await d1.prepare(col).run();
+        } catch {
+          // Column already exists
+        }
+      }
+    }
+    try {
+      await d1.prepare("SELECT key FROM media_assets LIMIT 1").first();
+    } catch {
+      await d1
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS media_assets (
+            key TEXT PRIMARY KEY,
+            content_type TEXT NOT NULL,
+            data_base64 TEXT NOT NULL,
+            uploaded_by INTEGER,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+          )`
+        )
+        .run();
+    }
+  }
+
   const configuredEmail = String(
     envMap.ADMIN_EMAIL || process.env.ADMIN_EMAIL || ""
   )
@@ -218,71 +280,168 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
       .prepare("SELECT id, email FROM users WHERE role = 'admin' LIMIT 1")
       .first<{ id: number; email: string }>();
 
-    let adminId = existingAdmin ? Number(existingAdmin.id) : 0;
-
     if (!existingAdmin) {
-      const email = configuredEmail || "admin@nostress.ng";
+      const email = configuredEmail || "admin@nostressentertainment.com";
       const initialPassword =
         configuredPassword || crypto.randomBytes(32).toString("hex");
       const passwordHash = bcrypt.hashSync(initialPassword, 10);
-      const res = await d1
+      await d1
         .prepare(
           `INSERT INTO users (name, email, password_hash, role, phone, organization_name, verified, paystack_subaccount_code, bank_name, account_number)
-           VALUES (?, ?, ?, 'admin', '+234 803 083 4373', 'No Stress Entertainment HQ', 1, '', '', '')`
+           VALUES (?, ?, ?, 'admin', '+234 814 735 7287', 'No Stress Entertainment HQ', 1, '', '', '')`
         )
         .bind(configuredName, email, passwordHash)
         .run();
-      adminId = Number(res.meta?.last_row_id ?? 1);
     }
+  }
 
-    const existingEvent = await d1
+  const officialEvents = [
+    {
+      slug: "vickijazz-live-2",
+      title: "Vickijazz Live 2.0",
+      tagline: "Packaged by No Stress Ent. x Inimex Ent. Live concert experience in Bayelsa.",
+      description:
+        "No Stress Entertainment and Inimex Entertainment present Vickijazz Live 2.0 on December 23, 2026 in Bayelsa. Experience a high-energy live performance, full live band, surprise guest appearances, and zero-queue QR gate entry. For sponsorship & inquiries: +234 803 083 4373.",
+      vibe: "Live Music",
+      city: "Bayelsa",
+      venue: "Bayelsa (Venue TBA)",
+      address: "Yenagoa, Bayelsa State. Sponsorship & Inquiries: +234 803 083 4373",
+      eventDate: "2026-12-23T18:00:00.000Z",
+      doorsOpen: "6:00 PM",
+      coverImage: "/images/event-vickijazz-live-2.jpg",
+      featured: 1,
+      highlights: [
+        "Headliner: Vickijazz Live 2.0",
+        "Packaged by No Stress Ent. & Inimex Ent.",
+        "Live Band & Surprise Guest Performances",
+        "Instant QR Express Gate Entry",
+      ],
+      tier: {
+        name: "Free General Entry",
+        description: "Complimentary concert admission. Register for your instant QR gate pass.",
+        price: 0,
+        total: 1000,
+        perks: ["Free Concert Entry", "Fast-Track QR Pass"],
+      },
+    },
+    {
+      slug: "obele-block-party-4",
+      title: "Obele Block Party 4.0",
+      tagline: "No Stress Entertainment x Obele Bigboys present Music, Dance, and Comedy.",
+      description:
+        "No Stress Entertainment and Obele Bigboys present Obele Block Party 4.0 on December 31, 2026 at Obele Street, Bayelsa. Ring in the New Year with non-stop music, dance, comedy, and instant QR gate entry.",
+      vibe: "Parties",
+      city: "Bayelsa",
+      venue: "Obele Street",
+      address: "Obele Street, Bayelsa State",
+      eventDate: "2026-12-31T22:30:00.000Z",
+      doorsOpen: "11:30 PM",
+      coverImage: "/images/event-obele-block-party-4.jpg",
+      featured: 0,
+      highlights: [
+        "No Stress Entertainment x Obele Bigboys",
+        "Music, Dance & Comedy",
+        "New Year's Eve Block Party (11:30 PM)",
+        "Express QR Gate Entry",
+      ],
+      tier: {
+        name: "General Block Entry",
+        description: "Complimentary New Year's Eve block party admission with instant QR pass.",
+        price: 0,
+        total: 1000,
+        perks: ["Block Party Access", "Fast-Track QR Pass"],
+      },
+    },
+    {
+      slug: "prime-time-v2",
+      title: "Prime Time V2",
+      tagline: "No Stress Entertainment Ltd presents Prime Time V2 (18+). Coming Soon.",
+      description:
+        "No Stress Entertainment Ltd presents Prime Time V2 (18+). New date, venue, DJ lineup, and VIP table packages coming soon. Register for early access updates and official ticket drops.",
+      vibe: "Clubs",
+      city: "Lagos",
+      venue: "Coming Soon (TBA)",
+      address: "Coming Soon - Details TBA",
+      eventDate: "2027-02-20T20:00:00.000Z",
+      doorsOpen: "Coming Soon",
+      coverImage: "/images/event-prime-time-v2.jpg",
+      featured: 0,
+      highlights: [
+        "18+ Club & Party Experience",
+        "Presented by No Stress Entertainment Ltd",
+        "New Date, Venue & Lineup Coming Soon",
+        "Early Access Drop Announcements",
+      ],
+      tier: {
+        name: "Early Access Pass (Coming Soon)",
+        description: "Coming Soon. Early access registration for Prime Time V2.",
+        price: 0,
+        total: 500,
+        perks: ["Coming Soon Early Access", "Priority Drop Notice"],
+      },
+    },
+  ];
+
+  const adminForSeed = await d1
+    .prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1")
+    .first<{ id: number }>();
+  const seedOrgId = adminForSeed ? Number(adminForSeed.id) : 1;
+
+  for (const ev of officialEvents) {
+    const found = await d1
       .prepare("SELECT id FROM events WHERE slug = ? LIMIT 1")
-      .bind("vickijazz-live-2")
+      .bind(ev.slug)
       .first<{ id: number }>();
+    if (found) continue;
 
-    if (!existingEvent) {
-      const evRes = await d1
-        .prepare(
-          `INSERT INTO events (slug, organizer_id, title, tagline, description, vibe, city, venue, address, event_date, doors_open, cover_image, featured, status, highlights_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'published', ?)`
-        )
-        .bind(
-          "vickijazz-live-2",
-          adminId || 1,
-          "Vickijazz Live 2.0",
-          "Packaged by No Stress Ent. x Inimex Ent. Live concert experience in Bayelsa.",
-          "No Stress Entertainment and Inimex Entertainment present Vickijazz Live 2.0 on December 23, 2026 in Bayelsa. Experience a high-energy live performance, full live band, surprise guest appearances, and zero-queue QR gate entry. For sponsorship & inquiries: +234 803 083 4373.",
-          "Live Music",
-          "Bayelsa",
-          "Bayelsa (Venue TBA)",
-          "Yenagoa, Bayelsa State. Sponsorship & Inquiries: +234 803 083 4373",
-          "2026-12-23T18:00:00.000Z",
-          "6:00 PM",
-          "/images/event-vickijazz-live-2.jpg",
-          JSON.stringify([
-            "Headliner: Vickijazz Live 2.0",
-            "Packaged by No Stress Ent. & Inimex Ent.",
-            "Live Band & Surprise Guest Performances",
-            "Instant QR Express Gate Entry",
-          ])
-        )
-        .run();
+    const evRes = await d1
+      .prepare(
+        `INSERT INTO events (slug, organizer_id, title, tagline, description, vibe, city, venue, address, event_date, doors_open, cover_image, featured, status, highlights_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?)`
+      )
+      .bind(
+        ev.slug,
+        seedOrgId,
+        ev.title,
+        ev.tagline,
+        ev.description,
+        ev.vibe,
+        ev.city,
+        ev.venue,
+        ev.address,
+        ev.eventDate,
+        ev.doorsOpen,
+        ev.coverImage,
+        ev.featured,
+        JSON.stringify(ev.highlights)
+      )
+      .run();
 
-      const eventId = Number(evRes.meta?.last_row_id ?? 1);
-      await d1
-        .prepare(
-          `INSERT INTO ticket_tiers (event_id, name, description, price_ngn, quantity_total, quantity_sold, perks_json)
-           VALUES (?, ?, ?, 0, 1000, 0, ?)`
-        )
-        .bind(
-          eventId,
-          "Free General Entry",
-          "Complimentary concert admission. Register for your instant QR gate pass.",
-          JSON.stringify(["Free Concert Entry", "Fast-Track QR Pass"])
-        )
-        .run();
-    }
-  } else if (configuredPassword) {
+    const eventId = Number(evRes.meta?.last_row_id ?? 1);
+    await d1
+      .prepare(
+        `INSERT INTO ticket_tiers (event_id, name, description, price_ngn, quantity_total, quantity_sold, perks_json)
+         VALUES (?, ?, ?, ?, ?, 0, ?)`
+      )
+      .bind(
+        eventId,
+        ev.tier.name,
+        ev.tier.description,
+        ev.tier.price,
+        ev.tier.total,
+        JSON.stringify(ev.tier.perks)
+      )
+      .run();
+  }
+
+  // Ensure Obele Block Party 4.0 location is Bayelsa on existing local DBs
+  await d1
+    .prepare(
+      "UPDATE events SET city = 'Bayelsa', address = 'Obele Street, Bayelsa State' WHERE slug = 'obele-block-party-4' AND city != 'Bayelsa'"
+    )
+    .run();
+
+  if (!needsInit && configuredPassword) {
     const existingAdmin = await d1
       .prepare("SELECT id, email FROM users WHERE role = 'admin' LIMIT 1")
       .first<{ id: number; email: string }>();

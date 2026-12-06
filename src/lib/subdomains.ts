@@ -18,7 +18,7 @@ function extractBaseDomainAndPort(rawHost: string | null | undefined): {
   port: string;
   isLocal: boolean;
 } {
-  const configuredRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "nse.com")
+  const configuredRoot = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "nostressentertainment.com")
     .trim()
     .toLowerCase()
     .replace(/^https?:\/\//, "")

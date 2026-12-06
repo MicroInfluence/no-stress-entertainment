@@ -121,7 +121,7 @@ export default function OpenGraphImage() {
               textTransform: "uppercase",
             }}
           >
-            NIGERIA · LIVE NIGHTS. ZERO STRESS.
+            NOSTRESSENTERTAINMENT.COM · NIGERIA
           </div>
         </div>
       </div>

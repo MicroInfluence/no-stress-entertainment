@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import QRCode from "qrcode";
 import { getDb, toPlainArray } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { generateTicketQrDataUrl } from "@/lib/qr";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -27,22 +27,11 @@ export async function GET() {
       )
     );
 
+    const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+    const proto = req.headers.get("x-forwarded-proto");
     const tickets = await Promise.all(
       rawTickets.map(async (t) => {
-        const qrDataUrl = await QRCode.toDataURL(
-          JSON.stringify({
-            brand: "No Stress Entertainment",
-            code: t.ticket_code,
-            event: t.event_title,
-            tier: t.tier_name,
-            holder: t.holder_name,
-          }),
-          {
-            width: 220,
-            margin: 1,
-            color: { dark: "#070A12", light: "#FFFFFF" },
-          }
-        );
+        const qrDataUrl = await generateTicketQrDataUrl(String(t.ticket_code), host, proto);
         return { ...t, qr_data_url: qrDataUrl };
       })
     );

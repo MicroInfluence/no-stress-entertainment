@@ -133,7 +133,7 @@ function DiscoverContent() {
             Upcoming Experiences
           </h1>
           <p style={{ color: "var(--nse-muted-dark)", marginTop: 8, maxWidth: 600, fontSize: 15 }}>
-            Pick your concert, rooftop session, comedy show, or VIP gala. Book in seconds and get instant QR passes.
+            Pick your party, club night, concert, live music show, or VIP table. Book in seconds and get instant QR passes.
           </p>
         </div>
       </section>

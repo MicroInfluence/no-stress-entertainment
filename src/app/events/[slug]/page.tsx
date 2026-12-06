@@ -149,7 +149,7 @@ export default function EventDetailPage({
         return;
       }
 
-      if (data.mode === "live" || data.mode === "free") {
+      if (data.mode === "live" || data.mode === "free" || data.mode === "bank_transfer") {
         window.location.href = data.authorizationUrl;
         return;
       }
@@ -555,7 +555,7 @@ export default function EventDetailPage({
                   color: "var(--nse-slate)",
                 }}
               >
-                {total === 0 ? "Free Registration · Instant QR Ticket" : "Secure Checkout · Instant QR Ticket"}
+                {total === 0 ? "Free Registration · Instant QR Ticket" : "Bank Transfer Checkout · Verified QR Ticket"}
               </div>
             </form>
           </aside>

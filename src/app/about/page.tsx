@@ -27,7 +27,7 @@ const FAQS = [
 export default function AboutPage() {
   const { host, user, pushToast } = useAuth();
   const organizerPortalUrl = buildPortalUrl("organizer", host, "/");
-  const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "2348091112233";
+  const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "2348147357287";
 
   // Contact form state
   const [name, setName] = useState("");
@@ -79,7 +79,7 @@ export default function AboutPage() {
             Curating Unforgettable Live Nights Without the Gate Chaos.
           </h1>
           <p style={{ color: "var(--nse-muted-dark)", marginTop: 14, maxWidth: 660, fontSize: 16, lineHeight: 1.65 }}>
-            No Stress Entertainment is a Nigerian live-events firm and digital ticketing platform connecting guests to concerts, rooftop Amapiano sessions, stand-up comedy, beachfront lounges, and VIP galas across Nigeria.
+            No Stress Entertainment is a Nigerian live-events firm and digital ticketing platform connecting guests to parties, club nights, concerts, live music showcases, and VIP tables across Nigeria.
           </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
             <Link href="/discover" className="btn btn-primary btn-lg">
@@ -132,7 +132,7 @@ export default function AboutPage() {
                 Great nights get ruined by slow queues, unverified resellers, confusing payment links, and disorganized gates. No Stress Entertainment started to fix the entire guest journey from the moment a lineup drops to the second you walk past velvet rope.
               </p>
               <p style={{ fontSize: 15, color: "var(--nse-slate)", lineHeight: 1.75 }}>
-                We produce flagship showcases like Blue Wave Festival alongside vetted partner venues, comedy theaters, and rooftop collectives. Every listing on our platform is reviewed by our HQ team so guests book with full confidence.
+                We produce flagship showcases alongside Nigeria&apos;s top clubs, party collectives, and live venues. Every listing and update on our platform is reviewed by our HQ team so guests book with full confidence.
               </p>
             </div>
 
@@ -145,27 +145,27 @@ export default function AboutPage() {
               </h2>
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <div>
-                  <strong style={{ color: "#fff", fontSize: 14 }}>Live Music &amp; Festivals</strong>
+                  <strong style={{ color: "#fff", fontSize: 14 }}>Parties &amp; Shutdowns</strong>
                   <p style={{ fontSize: 13, color: "var(--nse-muted-dark)", marginTop: 2 }}>
-                    Arena concerts, Afrobeats headliners, and live brass-band showcases.
+                    High-energy weekend parties, DJ takeovers, and all-night dancefloors.
                   </p>
                 </div>
                 <div>
-                  <strong style={{ color: "#fff", fontSize: 14 }}>Turn Up &amp; Rooftop Nights</strong>
+                  <strong style={{ color: "#fff", fontSize: 14 }}>Clubs &amp; Nightlife</strong>
                   <p style={{ fontSize: 13, color: "var(--nse-muted-dark)", marginTop: 2 }}>
-                    High-energy Amapiano, Afrobeats, and skyline DJ takeovers.
+                    Premier club nights, express door passes, and resident DJ lineups.
                   </p>
                 </div>
                 <div>
-                  <strong style={{ color: "#fff", fontSize: 14 }}>Stand-Up Comedy &amp; Acoustic Chill</strong>
+                  <strong style={{ color: "#fff", fontSize: 14 }}>Concerts &amp; Live Music</strong>
                   <p style={{ fontSize: 13, color: "var(--nse-muted-dark)", marginTop: 2 }}>
-                    Intimate comedy theaters, beachfront cabanas, and unplugged soul nights.
+                    Headline concerts, Afrobeats stages, and full live-band performances.
                   </p>
                 </div>
                 <div>
-                  <strong style={{ color: "#fff", fontSize: 14 }}>VIP Galas &amp; Bottle Tables</strong>
+                  <strong style={{ color: "#fff", fontSize: 14 }}>VIP Sections &amp; Bottle Tables</strong>
                   <p style={{ fontSize: 13, color: "var(--nse-muted-dark)", marginTop: 2 }}>
-                    Black-tie culture galas and concierge-managed group table packages.
+                    Private group tables, bottle packages, and concierge-hosted access.
                   </p>
                 </div>
               </div>
@@ -221,7 +221,7 @@ export default function AboutPage() {
           <div data-reveal="">
             <div className="eyebrow">For Event Organizers &amp; Venues</div>
             <h2 style={{ fontSize: 30, color: "#fff", marginBottom: 12 }}>
-              Hosting a Concert, Rooftop Party, or Gala?
+              Hosting a Party, Club Night, or Live Concert?
             </h2>
             <p style={{ fontSize: 15, color: "var(--nse-muted-dark)", lineHeight: 1.7, marginBottom: 20 }}>
               Organizers run on a dedicated isolated portal with multi-tier event publishing, real-time attendee guestlists, live QR gate verification, and automated payout settlements straight to your Nigerian bank account.
@@ -379,10 +379,21 @@ export default function AboutPage() {
                 <h3 style={{ fontSize: 22, color: "#fff", marginBottom: 14 }}>No Stress HQ</h3>
                 <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 14, color: "var(--nse-muted-dark)" }}>
                   <div>
-                    <strong style={{ color: "#fff" }}>Email:</strong> hello@nostress.ng
+                    <strong style={{ color: "#fff" }}>Email:</strong>{" "}
+                    <a href="mailto:info@nostressentertainment.com" style={{ color: "inherit" }}>
+                      info@nostressentertainment.com
+                    </a>
                   </div>
                   <div>
-                    <strong style={{ color: "#fff" }}>Concierge Phone / WhatsApp:</strong> +234 809 111 2233
+                    <strong style={{ color: "#fff" }}>Concierge Phone / WhatsApp:</strong>{" "}
+                    <a
+                      href={`https://wa.me/${whatsappNumber}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: "inherit" }}
+                    >
+                      +234 814 735 7287
+                    </a>
                   </div>
                   <div>
                     <strong style={{ color: "#fff" }}>Region:</strong> Nigeria (Active bookings: Lagos &amp; Bayelsa)

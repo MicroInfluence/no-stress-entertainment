@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS events (
   featured INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'published',
   highlights_json TEXT NOT NULL DEFAULT '[]',
+  pending_changes_json TEXT DEFAULT NULL,
+  review_note TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   FOREIGN KEY (organizer_id) REFERENCES users(id)
 );
@@ -63,8 +65,12 @@ CREATE TABLE IF NOT EXISTS orders (
   total_ngn INTEGER NOT NULL,
   currency TEXT NOT NULL DEFAULT 'NGN',
   payment_status TEXT NOT NULL DEFAULT 'pending',
-  payment_channel TEXT NOT NULL DEFAULT 'paystack',
+  payment_channel TEXT NOT NULL DEFAULT 'bank_transfer',
   paystack_access_code TEXT DEFAULT '',
+  transfer_bank TEXT NOT NULL DEFAULT '',
+  transfer_sender_name TEXT NOT NULL DEFAULT '',
+  transfer_note TEXT NOT NULL DEFAULT '',
+  transfer_receipt_url TEXT NOT NULL DEFAULT '',
   paid_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   FOREIGN KEY (user_id) REFERENCES users(id),
@@ -153,6 +159,14 @@ CREATE TABLE IF NOT EXISTS paystack_webhooks (
   verified INTEGER NOT NULL DEFAULT 1,
   processed INTEGER NOT NULL DEFAULT 1,
   received_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS media_assets (
+  key TEXT PRIMARY KEY,
+  content_type TEXT NOT NULL,
+  data_base64 TEXT NOT NULL,
+  uploaded_by INTEGER,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_events_status_featured_date ON events (status, featured DESC, event_date ASC);

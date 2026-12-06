@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, toPlain } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { calculateServiceFee, generatePaystackReference } from "@/lib/format";
-import { fulfillPaidOrder, initializePaystackTransaction } from "@/lib/paystack";
+import { fulfillPaidOrder, initializePaystackTransaction, isLivePaystackConfigured } from "@/lib/paystack";
 
 export async function POST(req: Request) {
   try {
@@ -100,6 +100,32 @@ export async function POST(req: Request) {
         mode: "free",
         reference,
         authorizationUrl: `/checkout/verify?reference=${encodeURIComponent(reference)}&channel=free_pass`,
+      });
+    }
+
+    // Temporary manual Bank Transfer checkout when live Paystack keys are not active
+    if (!isLivePaystackConfigured()) {
+      const btRef = reference.replace(/^NSE-PS-/, "NSE-BT-");
+      await db.run(
+        `INSERT INTO orders (reference, user_id, buyer_name, buyer_email, buyer_phone, event_id, tier_id, quantity, unit_price_ngn, service_fee_ngn, total_ngn, currency, payment_status, payment_channel, paystack_access_code)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NGN', 'pending_transfer', 'bank_transfer', '')`,
+        btRef,
+        user?.id ?? null,
+        buyerName,
+        buyerEmail,
+        buyerPhone,
+        ev.id,
+        tier.id,
+        quantity,
+        tier.price_ngn,
+        serviceFee,
+        totalNgn
+      );
+
+      return NextResponse.json({
+        mode: "bank_transfer",
+        reference: btRef,
+        authorizationUrl: `/checkout/verify?reference=${encodeURIComponent(btRef)}&mode=bank_transfer`,
       });
     }
 

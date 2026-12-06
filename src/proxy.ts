@@ -50,7 +50,7 @@ export function proxy(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nse-portal", portal);
 
-  // 1. Dedicated Organizer Subdomain (e.g. organizers.nse.com / organizers.localhost:3000)
+  // 1. Dedicated Organizer Subdomain (e.g. organizers.nostressentertainment.com / organizers.localhost:3000)
   if (portal === "organizer") {
     if (pathname === "/organizer") {
       return NextResponse.redirect(new URL(`/${search}`, request.url));
@@ -66,7 +66,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  // 2. Dedicated Admin Subdomain (e.g. admin.nse.com / admin.localhost:3000)
+  // 2. Dedicated Admin Subdomain (e.g. admin.nostressentertainment.com / admin.localhost:3000)
   if (portal === "admin") {
     if (pathname === "/admin") {
       return NextResponse.redirect(new URL(`/${search}`, request.url));
@@ -82,7 +82,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  // 3. Public Storefront (e.g. nse.com / localhost:3000)
+  // 3. Public Storefront (e.g. nostressentertainment.com / localhost:3000)
   // Block /organizer and /admin on the main site and route them to their dedicated subdomains
   if (pathname === "/organizer" || pathname.startsWith("/organizer/")) {
     const targetOrigin = getSubdomainOrigin("organizer", host);

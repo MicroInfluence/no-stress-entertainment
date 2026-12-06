@@ -48,10 +48,10 @@ export function Footer() {
                 alt="No Stress Entertainment Ltd"
                 className="brand-logo-img-lg"
               />
-              <span className="brand-text-sub" style={{ marginTop: 6 }}>Nigeria · Live Nights, Zero Stress</span>
+              <span className="brand-text-sub" style={{ marginTop: 6 }}>Live Nights, Zero Stress</span>
             </div>
             <p style={{ maxWidth: 340, lineHeight: 1.65 }}>
-              Curated concerts, rooftop nights, stand-up comedy, and VIP experiences with instant QR gate passes.
+              Curated parties, club nights, concerts, live music, and VIP tables with instant QR gate passes.
             </p>
           </div>
 
@@ -68,8 +68,20 @@ export function Footer() {
           <div>
             <h4>Contact &amp; Legal</h4>
             <ul className="footer-links">
-              <li>hello@nostress.ng · +234 809 111 2233</li>
-              <li>Nigeria</li>
+              <li>
+                <a href="mailto:info@nostressentertainment.com">
+                  info@nostressentertainment.com
+                </a>
+              </li>
+              <li>
+                <a
+                  href="https://wa.me/2348147357287"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  WhatsApp: +234 814 735 7287
+                </a>
+              </li>
               <li><Link href="/about#contact">Contact &amp; FAQ</Link></li>
               <li><Link href="/legal#terms">Terms, Privacy &amp; Refunds</Link></li>
             </ul>

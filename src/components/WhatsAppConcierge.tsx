@@ -11,7 +11,7 @@ export function WhatsAppConcierge() {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
-  const whatsappNum = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "2348091112233";
+  const whatsappNum = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "2348147357287";
   const waHref = `https://wa.me/${whatsappNum}?text=${encodeURIComponent(
     "Hi No Stress Entertainment! I need quick assistance with event tickets or VIP bookings."
   )}`;

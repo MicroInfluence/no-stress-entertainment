@@ -4,6 +4,7 @@ interface __BaseEnv_CloudflareEnv {
 	DB: D1Database;
 	ASSETS: Fetcher;
 	APP_URL: string;
+	NEXT_PUBLIC_SITE_URL: string;
 	NEXT_PUBLIC_ROOT_DOMAIN: string;
 	SESSION_SECRET: string;
 	PAYSTACK_SECRET_KEY: string;
@@ -19,7 +20,7 @@ type StringifyValues<EnvType extends Record<string, unknown>> = {
 	[Binding in keyof EnvType]: EnvType[Binding] extends string ? EnvType[Binding] : string;
 };
 declare namespace NodeJS {
-	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "APP_URL" | "NEXT_PUBLIC_ROOT_DOMAIN" | "SESSION_SECRET" | "PAYSTACK_SECRET_KEY" | "NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY" | "NEXT_PUBLIC_WHATSAPP_NUMBER">> {}
+	interface ProcessEnv extends StringifyValues<Pick<Cloudflare.Env, "APP_URL" | "NEXT_PUBLIC_SITE_URL" | "NEXT_PUBLIC_ROOT_DOMAIN" | "SESSION_SECRET" | "PAYSTACK_SECRET_KEY" | "NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY" | "NEXT_PUBLIC_WHATSAPP_NUMBER">> {}
 }
 declare module "*.txt" {
 	const value: string;

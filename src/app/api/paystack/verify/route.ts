@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import QRCode from "qrcode";
 import { getDb, toPlain } from "@/lib/db";
 import { fulfillPaidOrder, verifyPaystackTransactionRemote } from "@/lib/paystack";
+import { generateTicketQrDataUrl } from "@/lib/qr";
 
 export async function POST(req: Request) {
   try {
@@ -39,22 +39,11 @@ export async function POST(req: Request) {
     const eventInfo = toPlain<Record<string, unknown>>(eventRow);
     const tierInfo = toPlain<Record<string, unknown>>(tierRow);
 
+    const host = req.headers.get("x-forwarded-host") || req.headers.get("host");
+    const proto = req.headers.get("x-forwarded-proto");
     const ticketsWithQr = await Promise.all(
       fulfilled.tickets.map(async (t) => {
-        const qrDataUrl = await QRCode.toDataURL(
-          JSON.stringify({
-            brand: "No Stress Entertainment",
-            code: t.ticket_code,
-            event: eventInfo.title,
-            tier: tierInfo.name,
-            holder: t.holder_name,
-          }),
-          {
-            width: 240,
-            margin: 1,
-            color: { dark: "#070A12", light: "#FFFFFF" },
-          }
-        );
+        const qrDataUrl = await generateTicketQrDataUrl(String(t.ticket_code), host, proto);
         return { ...t, qr_data_url: qrDataUrl };
       })
     );

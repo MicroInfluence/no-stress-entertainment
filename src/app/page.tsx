@@ -17,11 +17,11 @@ interface HomeEventItem extends EventCardItem {
 }
 
 const VIBE_BLURBS: Record<string, string> = {
-  "Turn Up": "Rooftop Amapiano, skyline DJ sets, and midnight dancefloors.",
-  "Live Music": "Flagship concerts, Afrobeats stages, and 10-piece live bands.",
-  Comedy: "Intimate stand-up showcases with Nigeria's sharpest headliners.",
-  Chill: "Oceanfront white cabanas, acoustic guitar, and unhurried grooves.",
-  VIP: "Black-tie culture galas, champagne receptions, and curated tables.",
+  Parties: "House parties, weekend shutdowns, DJ takeovers, and all-night turn ups.",
+  Clubs: "Premier club nights, resident DJs, bottle parades, and express door entry.",
+  "Live Music": "Live bands, Afrobeats sessions, and intimate acoustic showcases.",
+  Concerts: "Headline shows, stadium energy, and surprise guest performances.",
+  VIP: "Private sections, bottle service tables, and concierge-hosted nights.",
 };
 
 export default function HomePage() {
@@ -138,7 +138,7 @@ export default function HomePage() {
               Zero Stress.
             </h1>
             <p className="hero-sub">
-              Nigeria&apos;s curated live-events firm and digital ticketing platform. Discover concerts, rooftop parties, comedy, and VIP galas. Book in seconds and walk straight in with instant QR passes.
+              Nigeria&apos;s curated live-events firm and digital ticketing platform. Discover parties, club nights, live music, concerts, and VIP tables. Book in seconds and walk straight in with instant QR passes.
             </p>
 
             <div className="hero-search-row">

@@ -23,10 +23,8 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: [
     "localhost",
     "*.localhost",
-    "nse.com",
-    "*.nse.com",
-    "nostress.ng",
-    "*.nostress.ng",
+    "nostressentertainment.com",
+    "*.nostressentertainment.com",
     ...getLocalLanIps(),
   ],
 };
