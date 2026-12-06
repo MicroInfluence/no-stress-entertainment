@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { PasswordInput } from "./PasswordInput";
 
 interface ChangePasswordModalProps {
   open: boolean;
@@ -107,9 +108,7 @@ export function ChangePasswordModal({
           <form onSubmit={handleSubmit}>
             <div className="form-group">
               <label className="form-label">Current Password</label>
-              <input
-                className="input"
-                type="password"
+              <PasswordInput
                 required
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
@@ -119,9 +118,7 @@ export function ChangePasswordModal({
 
             <div className="form-group">
               <label className="form-label">New Password (min 8 characters)</label>
-              <input
-                className="input"
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
                 value={newPassword}
@@ -132,9 +129,7 @@ export function ChangePasswordModal({
 
             <div className="form-group">
               <label className="form-label">Confirm New Password</label>
-              <input
-                className="input"
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
                 value={confirmPassword}

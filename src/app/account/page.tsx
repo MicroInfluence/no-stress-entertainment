@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthContext";
 import { TicketItemData, TicketStubCard } from "@/components/TicketStubCard";
+import { PasswordInput } from "@/components/PasswordInput";
 import {
   formatDateTimeShort,
   formatEventDate,
@@ -63,6 +64,8 @@ export default function AccountPage() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState("");
+  const [claimRef, setClaimRef] = useState("");
+  const [claimingOrder, setClaimingOrder] = useState(false);
 
   const attendeeUser = user?.role === "user" ? user : null;
 
@@ -330,6 +333,68 @@ export default function AccountPage() {
             <>
               {tab === "tickets" && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+                  <div className="panel" style={{ padding: "16px 20px" }}>
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!claimRef.trim()) return;
+                        setClaimingOrder(true);
+                        try {
+                          const res = await fetch("/api/tickets/lookup", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              email: attendeeUser.email,
+                              reference: claimRef.trim(),
+                            }),
+                          });
+                          const out = await res.json();
+                          if (!res.ok) {
+                            pushToast(out.error || "Could not link order reference.", "error");
+                            return;
+                          }
+                          setClaimRef("");
+                          pushToast(
+                            out.claimed
+                              ? "Guest ticket linked to your account!"
+                              : "Ticket verified and loaded."
+                          );
+                          await loadSummary();
+                        } finally {
+                          setClaimingOrder(false);
+                        }
+                      }}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <div style={{ fontSize: 13, color: "var(--nse-slate)" }}>
+                        <strong style={{ color: "var(--nse-ink)" }}>Bought earlier as a guest?</strong>{" "}
+                        Enter your Order Reference (from your confirmation email) to link it here.
+                      </div>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                        <input
+                          className="input mono"
+                          style={{ width: 220 }}
+                          value={claimRef}
+                          onChange={(e) => setClaimRef(e.target.value)}
+                          placeholder="NSE-BT-..."
+                        />
+                        <button
+                          type="submit"
+                          disabled={claimingOrder || !claimRef.trim()}
+                          className="btn btn-outline btn-sm"
+                        >
+                          {claimingOrder ? "Linking..." : "Link Order"}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+
                   {tickets.length === 0 ? (
                     <div className="panel" style={{ textAlign: "center", padding: 48 }}>
                       <h3 style={{ fontSize: 20, marginBottom: 8 }}>No active tickets yet</h3>
@@ -543,9 +608,7 @@ export default function AccountPage() {
                     >
                       <div className="form-group">
                         <label className="form-label">Current Password</label>
-                        <input
-                          className="input"
-                          type="password"
+                        <PasswordInput
                           required
                           value={currentPassword}
                           onChange={(e) => setCurrentPassword(e.target.value)}
@@ -554,9 +617,7 @@ export default function AccountPage() {
                       </div>
                       <div className="form-group">
                         <label className="form-label">New Password (min 8 characters)</label>
-                        <input
-                          className="input"
-                          type="password"
+                        <PasswordInput
                           required
                           minLength={8}
                           value={newPassword}
@@ -566,9 +627,7 @@ export default function AccountPage() {
                       </div>
                       <div className="form-group">
                         <label className="form-label">Confirm New Password</label>
-                        <input
-                          className="input"
-                          type="password"
+                        <PasswordInput
                           required
                           minLength={8}
                           value={confirmPassword}

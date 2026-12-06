@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { EventEditorModal } from "@/components/EventEditorModal";
 import { EventReviewModal } from "@/components/EventReviewModal";
+import { PasswordInput } from "@/components/PasswordInput";
 import { getPortalDisplayDomain } from "@/lib/subdomains";
 import {
   EVENT_VIBES,
@@ -415,13 +416,11 @@ export default function AdminPage() {
                 </div>
                 <div className="form-group">
                   <label className="form-label">Password</label>
-                  <input
-                    className="input"
-                    type="password"
+                  <PasswordInput
                     required
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder="Enter admin password"
                   />
                 </div>
                 <button type="submit" disabled={adminBusy} className="btn btn-primary btn-full btn-lg">
@@ -1486,9 +1485,7 @@ export default function AdminPage() {
                 </div>
                 <div className="form-group">
                   <label className="form-label">Current Password</label>
-                  <input
-                    className="input"
-                    type="password"
+                  <PasswordInput
                     required
                     value={secCurrentPw}
                     onChange={(e) => setSecCurrentPw(e.target.value)}
@@ -1497,9 +1494,7 @@ export default function AdminPage() {
                 </div>
                 <div className="form-group">
                   <label className="form-label">New Password (min 8 chars, leave blank to keep current)</label>
-                  <input
-                    className="input"
-                    type="password"
+                  <PasswordInput
                     minLength={8}
                     value={secNewPw}
                     onChange={(e) => setSecNewPw(e.target.value)}
@@ -1508,9 +1503,7 @@ export default function AdminPage() {
                 </div>
                 <div className="form-group">
                   <label className="form-label">Confirm New Password</label>
-                  <input
-                    className="input"
-                    type="password"
+                  <PasswordInput
                     value={secConfirmPw}
                     onChange={(e) => setSecConfirmPw(e.target.value)}
                     placeholder="Repeat new password"

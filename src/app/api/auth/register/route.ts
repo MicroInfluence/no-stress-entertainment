@@ -80,20 +80,8 @@ export async function POST(req: Request) {
 
     const userId = Number(res.lastInsertRowid);
 
-    if (assignedRole === "user") {
-      // Link any previous guest orders/tickets matching this email
-      await db.run(
-        "UPDATE orders SET user_id = ? WHERE LOWER(buyer_email) = ? AND user_id IS NULL",
-        userId,
-        email
-      );
-      await db.run(
-        "UPDATE tickets SET user_id = ? WHERE LOWER(holder_email) = ? AND user_id IS NULL",
-        userId,
-        email
-      );
-    }
-
+    // Do NOT auto-claim unowned guest tickets by email alone during registration.
+    // Guest buyers can safely link past orders inside My Tickets using their secret Order Reference.
     await setSessionCookie(userId, assignedRole);
 
     return NextResponse.json(

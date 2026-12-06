@@ -1,21 +1,33 @@
 import { NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
 import { getDb, toPlain, toPlainArray } from "@/lib/db";
 import { generateTicketQrDataUrl } from "@/lib/qr";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
+import { cleanEmail, cleanText } from "@/lib/sanitize";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const email = String(body.email || "").trim().toLowerCase();
-    const reference = String(body.reference || "").trim().toUpperCase();
+    const email = cleanEmail(body.email);
+    const reference = cleanText(body.reference, 64).toUpperCase();
 
     if (!email || !reference) {
       return NextResponse.json(
-        { error: "Enter both your checkout email and Paystack order reference." },
+        { error: "Enter both your checkout email and Order Reference." },
         { status: 400 }
       );
     }
 
     const db = await getDb();
+    const ip = getClientIp(req);
+    const lookupLimit = await checkRateLimit(db, `lookup:ip:${ip}`, 6, 15 * 60);
+    if (!lookupLimit.allowed) {
+      return rateLimitResponse(
+        lookupLimit.retryAfterSeconds,
+        "Too many ticket lookup attempts. Please wait a few minutes."
+      );
+    }
+
     const orderRow = await db.first(
       `SELECT o.*, e.title as event_title, e.slug as event_slug, e.venue, e.city, e.event_date, e.doors_open,
               tt.name as tier_name, tt.price_ngn
@@ -29,7 +41,7 @@ export async function POST(req: Request) {
 
     if (!orderRow) {
       return NextResponse.json(
-        { error: "No matching paid order found for that email and Paystack reference." },
+        { error: "No matching paid order found for that email and Order Reference." },
         { status: 404 }
       );
     }
@@ -40,6 +52,28 @@ export async function POST(req: Request) {
         { error: "This order is still pending payment confirmation." },
         { status: 402 }
       );
+    }
+
+    // If the logged-in user proved ownership via BOTH email and secret Order Reference, link this guest order safely
+    let claimed = false;
+    const sessionUser = await getCurrentUser();
+    if (
+      sessionUser &&
+      sessionUser.role === "user" &&
+      sessionUser.email.toLowerCase() === email &&
+      !order.user_id
+    ) {
+      await db.run(
+        "UPDATE orders SET user_id = ? WHERE id = ? AND user_id IS NULL",
+        sessionUser.id,
+        Number(order.id)
+      );
+      await db.run(
+        "UPDATE tickets SET user_id = ? WHERE order_id = ? AND user_id IS NULL",
+        sessionUser.id,
+        Number(order.id)
+      );
+      claimed = true;
     }
 
     const rawTickets = toPlainArray<Record<string, unknown>>(
@@ -68,7 +102,7 @@ export async function POST(req: Request) {
       })
     );
 
-    return NextResponse.json({ ok: true, tickets });
+    return NextResponse.json({ ok: true, claimed, tickets });
   } catch (error) {
     console.error("Guest ticket lookup error:", error);
     return NextResponse.json({ error: "Could not look up tickets right now." }, { status: 500 });

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useAuth } from "./AuthContext";
+import { PasswordInput } from "./PasswordInput";
 
 export function AuthModal() {
   const { authModalOpen, authModalMode, closeAuthModal, refreshUser, pushToast } =
@@ -196,9 +197,7 @@ export function AuthModal() {
 
               <div className="form-group">
                 <label className="form-label">Password</label>
-                <input
-                  className="input"
-                  type="password"
+                <PasswordInput
                   required
                   minLength={6}
                   value={password}

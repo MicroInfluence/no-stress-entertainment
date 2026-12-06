@@ -6,6 +6,7 @@ import { CoverImageUpload } from "@/components/CoverImageUpload";
 import { EventEditorModal } from "@/components/EventEditorModal";
 import { QrCameraScanner } from "@/components/QrCameraScanner";
 import { ChangePasswordModal } from "@/components/ChangePasswordModal";
+import { PasswordInput } from "@/components/PasswordInput";
 import { buildPortalUrl, getPortalDisplayDomain } from "@/lib/subdomains";
 import { NIGERIA_CITIES } from "@/lib/site";
 import {
@@ -461,14 +462,12 @@ export default function OrganizerPage() {
 
                 <div className="form-group">
                   <label className="form-label">Password</label>
-                  <input
-                    className="input"
-                    type="password"
+                  <PasswordInput
                     required
                     minLength={6}
                     value={authPassword}
                     onChange={(e) => setAuthPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder="Enter password"
                   />
                 </div>
 
