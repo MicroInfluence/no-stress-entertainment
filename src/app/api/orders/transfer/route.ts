@@ -5,14 +5,8 @@ import { BANK_TRANSFER_ACCOUNTS } from "@/lib/bank-accounts";
 import { generateTicketQrDataUrl } from "@/lib/qr";
 import { sendAdminTransferAlertEmail } from "@/lib/email";
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
+import { cleanText, verifyUploadedFileBytes } from "@/lib/sanitize";
 
-const ALLOWED_RECEIPT_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/avif",
-  "application/pdf",
-]);
 const MAX_R2_BYTES = 5 * 1024 * 1024;
 const MAX_D1_BYTES = 1.5 * 1024 * 1024;
 
@@ -86,10 +80,10 @@ export async function POST(req: Request) {
     }
 
     const form = await req.formData();
-    const reference = String(form.get("reference") || "").trim();
-    const transferBank = String(form.get("transfer_bank") || "").trim();
-    const senderName = String(form.get("transfer_sender_name") || "").trim();
-    const transferNote = String(form.get("transfer_note") || "").trim();
+    const reference = cleanText(form.get("reference"), 64);
+    const transferBank = cleanText(form.get("transfer_bank"), 80);
+    const senderName = cleanText(form.get("transfer_sender_name"), 120);
+    const transferNote = cleanText(form.get("transfer_note"), 300);
     const receiptFile = form.get("receipt");
 
     if (!reference || !transferBank || !senderName) {
@@ -102,13 +96,6 @@ export async function POST(req: Request) {
     if (!(receiptFile instanceof File) || receiptFile.size === 0) {
       return NextResponse.json(
         { error: "Transfer receipt upload is required before submitting." },
-        { status: 400 }
-      );
-    }
-
-    if (!ALLOWED_RECEIPT_TYPES.has(receiptFile.type)) {
-      return NextResponse.json(
-        { error: "Unsupported receipt format. Upload a JPG, PNG, WebP, or PDF receipt." },
         { status: 400 }
       );
     }
@@ -157,19 +144,22 @@ export async function POST(req: Request) {
       );
     }
 
-    const ext =
-      receiptFile.type === "application/pdf"
-        ? "pdf"
-        : receiptFile.type.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
-    const safeRef = String(orderRow.reference).replace(/[^A-Za-z0-9-]/g, "");
-    const key = `receipts/${safeRef}-${crypto.randomBytes(5).toString("hex")}.${ext}`;
     const arrayBuffer = await receiptFile.arrayBuffer();
+    const verified = verifyUploadedFileBytes(new Uint8Array(arrayBuffer), {
+      allowPdf: true,
+    });
+    if (!verified.ok) {
+      return NextResponse.json({ error: verified.error }, { status: 400 });
+    }
+
+    const safeRef = String(orderRow.reference).replace(/[^A-Za-z0-9-]/g, "");
+    const key = `receipts/${safeRef}-${crypto.randomBytes(16).toString("hex")}.${verified.ext}`;
 
     if (bucket) {
       await bucket.put(key, arrayBuffer, {
         httpMetadata: {
-          contentType: receiptFile.type,
-          cacheControl: "public, max-age=31536000, immutable",
+          contentType: verified.contentType,
+          cacheControl: "private, no-store",
         },
         customMetadata: {
           orderReference: String(orderRow.reference),
@@ -181,7 +171,7 @@ export async function POST(req: Request) {
         `INSERT INTO media_assets (key, content_type, data_base64, uploaded_by)
          VALUES (?, ?, ?, NULL)`,
         key,
-        receiptFile.type,
+        verified.contentType,
         base64
       );
     }

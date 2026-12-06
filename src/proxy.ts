@@ -42,6 +42,14 @@ function getSubdomainOrigin(target: PortalKind, hostHeader: string | null): stri
   return `${protocol}://${baseDomain}${portSuffix}`;
 }
 
+function applySecurityHeaders(response: NextResponse): NextResponse {
+  response.headers.set("X-Content-Type-Options", "nosniff");
+  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  response.headers.set("X-Frame-Options", "SAMEORIGIN");
+  response.headers.set("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
+  return response;
+}
+
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const host = request.headers.get("host");
@@ -58,9 +66,11 @@ export function proxy(request: NextRequest) {
     if (pathname === "/") {
       const rewriteUrl = request.nextUrl.clone();
       rewriteUrl.pathname = "/organizer";
-      return NextResponse.rewrite(rewriteUrl, {
-        request: { headers: requestHeaders },
-      });
+      return applySecurityHeaders(
+        NextResponse.rewrite(rewriteUrl, {
+          request: { headers: requestHeaders },
+        })
+      );
     }
     // Keep organizer subdomain strictly isolated to Organizer Studio
     return NextResponse.redirect(new URL("/", request.url));
@@ -74,9 +84,11 @@ export function proxy(request: NextRequest) {
     if (pathname === "/") {
       const rewriteUrl = request.nextUrl.clone();
       rewriteUrl.pathname = "/admin";
-      return NextResponse.rewrite(rewriteUrl, {
-        request: { headers: requestHeaders },
-      });
+      return applySecurityHeaders(
+        NextResponse.rewrite(rewriteUrl, {
+          request: { headers: requestHeaders },
+        })
+      );
     }
     // Keep admin subdomain strictly isolated to Admin Command Center
     return NextResponse.redirect(new URL("/", request.url));
@@ -94,9 +106,11 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(`${targetOrigin}/${search}`);
   }
 
-  return NextResponse.next({
-    request: { headers: requestHeaders },
-  });
+  return applySecurityHeaders(
+    NextResponse.next({
+      request: { headers: requestHeaders },
+    })
+  );
 }
 
 export const config = {

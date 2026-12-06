@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { setSessionCookie, UserRole } from "@/lib/auth";
 import { resolvePortalFromHost } from "@/lib/subdomains";
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
+import { cleanEmail, cleanText } from "@/lib/sanitize";
 
 export async function POST(req: Request) {
   try {
@@ -18,17 +19,17 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const name = String(body.name || "").trim();
-    const email = String(body.email || "").trim().toLowerCase();
+    const name = cleanText(body.name, 120);
+    const email = cleanEmail(body.email);
     const password = String(body.password || "");
-    const phone = String(body.phone || "").trim();
+    const phone = cleanText(body.phone, 32);
     const assignedRole: UserRole = portal === "organizer" ? "organizer" : "user";
     const organizationName =
-      assignedRole === "organizer" ? String(body.organization_name || "").trim() : "";
+      assignedRole === "organizer" ? cleanText(body.organization_name, 140) : "";
 
-    if (!name || !email || password.length < 6) {
+    if (!name || !email || password.length < 6 || password.length > 128) {
       return NextResponse.json(
-        { error: "Please provide your name, a valid email, and a password (6+ characters)." },
+        { error: "Please provide your name, a valid email, and a password (6-128 characters)." },
         { status: 400 }
       );
     }

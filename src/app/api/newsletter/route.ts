@@ -1,19 +1,29 @@
 import { NextResponse } from "next/server";
 import { getDb, toPlainArray } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
+import { cleanEmail, cleanText } from "@/lib/sanitize";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const email = String(body.email || "").trim().toLowerCase();
-    const name = String(body.name || "").trim();
-    const favoriteVibe = String(body.favorite_vibe || "All Vibes").trim();
+    const email = cleanEmail(body.email);
+    const name = cleanText(body.name, 100);
+    const favoriteVibe = cleanText(body.favorite_vibe || "All Vibes", 40);
 
-    if (!email || !email.includes("@")) {
+    if (!email) {
       return NextResponse.json({ error: "Please enter a valid email address." }, { status: 400 });
     }
 
     const db = await getDb();
+    const ip = getClientIp(req);
+    const nlLimit = await checkRateLimit(db, `newsletter:ip:${ip}`, 5, 15 * 60);
+    if (!nlLimit.allowed) {
+      return rateLimitResponse(
+        nlLimit.retryAfterSeconds,
+        "Too many newsletter signups. Please wait a few minutes."
+      );
+    }
     const existing = await db.first(
       "SELECT id FROM newsletter_subscribers WHERE LOWER(email) = ?",
       email

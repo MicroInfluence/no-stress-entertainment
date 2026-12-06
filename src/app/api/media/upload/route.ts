@@ -2,13 +2,9 @@ import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb, getMediaBucket } from "@/lib/db";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
+import { verifyUploadedFileBytes } from "@/lib/sanitize";
 
-const ALLOWED_TYPES = new Set([
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/avif",
-]);
 const MAX_R2_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_D1_BYTES = 1.5 * 1024 * 1024; // 1.5 MB fallback when R2 not yet enabled
 
@@ -22,17 +18,20 @@ export async function POST(req: Request) {
       );
     }
 
-    const form = await req.formData();
-    const file = form.get("file");
-    if (!(file instanceof File)) {
-      return NextResponse.json({ error: "Image file is required." }, { status: 400 });
+    const db = await getDb();
+    const ip = getClientIp(req);
+    const uploadLimit = await checkRateLimit(db, `media:${user.id}:${ip}`, 20, 15 * 60);
+    if (!uploadLimit.allowed) {
+      return rateLimitResponse(
+        uploadLimit.retryAfterSeconds,
+        "Too many cover uploads. Please wait a few minutes."
+      );
     }
 
-    if (!ALLOWED_TYPES.has(file.type)) {
-      return NextResponse.json(
-        { error: "Unsupported image type. Upload JPG, PNG, WebP, or AVIF." },
-        { status: 400 }
-      );
+    const form = await req.formData();
+    const file = form.get("file");
+    if (!(file instanceof File) || file.size === 0) {
+      return NextResponse.json({ error: "Image file is required." }, { status: 400 });
     }
 
     const bucket = await getMediaBucket();
@@ -48,14 +47,20 @@ export async function POST(req: Request) {
       );
     }
 
-    const ext = file.type.split("/")[1]?.replace("jpeg", "jpg") || "jpg";
-    const key = `posters/${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
     const arrayBuffer = await file.arrayBuffer();
+    const verified = verifyUploadedFileBytes(new Uint8Array(arrayBuffer), {
+      allowPdf: false,
+    });
+    if (!verified.ok) {
+      return NextResponse.json({ error: verified.error }, { status: 400 });
+    }
+
+    const key = `posters/${Date.now()}-${crypto.randomBytes(12).toString("hex")}.${verified.ext}`;
 
     if (bucket) {
       await bucket.put(key, arrayBuffer, {
         httpMetadata: {
-          contentType: file.type,
+          contentType: verified.contentType,
           cacheControl: "public, max-age=31536000, immutable",
         },
         customMetadata: {
@@ -63,13 +68,12 @@ export async function POST(req: Request) {
         },
       });
     } else {
-      const db = await getDb();
       const base64 = Buffer.from(arrayBuffer).toString("base64");
       await db.run(
         `INSERT INTO media_assets (key, content_type, data_base64, uploaded_by)
          VALUES (?, ?, ?, ?)`,
         key,
-        file.type,
+        verified.contentType,
         base64,
         user.id
       );

@@ -3,20 +3,21 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { sendAdminContactAlertEmail } from "@/lib/email";
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
+import { cleanEmail, cleanText } from "@/lib/sanitize";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const name = String(body.name || "").trim();
-    const email = String(body.email || "").trim().toLowerCase();
-    const phone = String(body.phone || "").trim();
-    const channel = String(body.channel || "web_form").trim();
-    const subject = String(body.subject || "General Inquiry").trim();
-    const message = String(body.message || "").trim();
+    const name = cleanText(body.name, 120);
+    const email = cleanEmail(body.email);
+    const phone = cleanText(body.phone, 32);
+    const channel = cleanText(body.channel || "web_form", 40);
+    const subject = cleanText(body.subject || "General Inquiry", 160);
+    const message = cleanText(body.message, 2500, { multiline: true });
 
     if (!name || !email || !message) {
       return NextResponse.json(
-        { error: "Please provide your name, email, and message." },
+        { error: "Please provide your name, a valid email, and message." },
         { status: 400 }
       );
     }

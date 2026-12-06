@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { DbClient, getDb, toPlain, toPlainArray } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { sendAdminEventReviewAlertEmail } from "@/lib/email";
+import { cleanSafeMediaUrl, cleanText } from "@/lib/sanitize";
 
 export interface EditableTierInput {
   id?: number;
@@ -76,21 +77,23 @@ async function applyEventChanges(
   current: Record<string, unknown>,
   changes: Partial<StagedEventChanges>
 ) {
-  const nextTitle = changes.title?.trim() || String(current.title);
+  const nextTitle = cleanText(changes.title, 140) || String(current.title);
   const nextTagline =
-    changes.tagline !== undefined ? changes.tagline.trim() : String(current.tagline || "");
+    changes.tagline !== undefined ? cleanText(changes.tagline, 220) : String(current.tagline || "");
   const nextDescription =
     changes.description !== undefined
-      ? changes.description.trim()
+      ? cleanText(changes.description, 5000, { multiline: true })
       : String(current.description || "");
-  const nextVibe = changes.vibe?.trim() || String(current.vibe || "Live Music");
-  const nextCity = changes.city?.trim() || String(current.city || "Lagos");
-  const nextVenue = changes.venue?.trim() || String(current.venue || "");
+  const nextVibe = cleanText(changes.vibe, 40) || String(current.vibe || "Live Music");
+  const nextCity = cleanText(changes.city, 60) || String(current.city || "Lagos");
+  const nextVenue = cleanText(changes.venue, 140) || String(current.venue || "");
   const nextAddress =
-    changes.address !== undefined ? changes.address.trim() : String(current.address || "");
+    changes.address !== undefined ? cleanText(changes.address, 240) : String(current.address || "");
   const nextDate = normalizeEventDate(changes.event_date, String(current.event_date));
-  const nextDoors = changes.doors_open?.trim() || String(current.doors_open || "6:00 PM");
-  const nextCover = changes.cover_image?.trim() || String(current.cover_image || "");
+  const nextDoors = cleanText(changes.doors_open, 80) || String(current.doors_open || "6:00 PM");
+  const nextCover =
+    (changes.cover_image !== undefined ? cleanSafeMediaUrl(changes.cover_image) : "") ||
+    String(current.cover_image || "");
   const nextHighlights =
     changes.highlights !== undefined
       ? JSON.stringify(changes.highlights)
@@ -365,19 +368,24 @@ export async function PATCH(
     }
 
     // ==================== ORGANIZER STAGED EDIT (REQUIRES ADMIN REVIEW) ====================
+    const safeCover =
+      body.cover_image !== undefined
+        ? cleanSafeMediaUrl(body.cover_image) || String(existing.cover_image ?? "")
+        : String(existing.cover_image ?? "");
+
     const stagedPayload: StagedEventChanges = {
-      title: String(body.title ?? existing.title).trim(),
-      tagline: String(body.tagline ?? existing.tagline ?? "").trim(),
-      description: String(body.description ?? existing.description ?? "").trim(),
-      vibe: String(body.vibe ?? existing.vibe ?? "Live Music").trim(),
-      city: String(body.city ?? existing.city ?? "Lagos").trim(),
-      venue: String(body.venue ?? existing.venue ?? "").trim(),
-      address: String(body.address ?? existing.address ?? "").trim(),
+      title: cleanText(body.title ?? existing.title, 140),
+      tagline: cleanText(body.tagline ?? existing.tagline ?? "", 220),
+      description: cleanText(body.description ?? existing.description ?? "", 5000, {
+        multiline: true,
+      }),
+      vibe: cleanText(body.vibe ?? existing.vibe ?? "Live Music", 40),
+      city: cleanText(body.city ?? existing.city ?? "Lagos", 60),
+      venue: cleanText(body.venue ?? existing.venue ?? "", 140),
+      address: cleanText(body.address ?? existing.address ?? "", 240),
       event_date: normalizeEventDate(body.event_date, String(existing.event_date)),
-      doors_open: String(body.doors_open ?? existing.doors_open ?? "6:00 PM").trim(),
-      cover_image: String(
-        body.cover_image ?? existing.cover_image ?? ""
-      ).trim(),
+      doors_open: cleanText(body.doors_open ?? existing.doors_open ?? "6:00 PM", 80),
+      cover_image: safeCover,
       highlights:
         body.highlights !== undefined
           ? parseArr(body.highlights)

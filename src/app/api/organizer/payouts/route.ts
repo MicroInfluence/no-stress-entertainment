@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { formatNaira } from "@/lib/format";
 import { sendAdminPayoutAlertEmail } from "@/lib/email";
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
+import { cleanText } from "@/lib/sanitize";
 
 export async function PATCH(req: Request) {
   try {
@@ -12,9 +13,9 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Organizer access required." }, { status: 403 });
     }
     const body = await req.json();
-    const bankName = String(body.bank_name || "").trim();
+    const bankName = cleanText(body.bank_name, 100);
     const accountNumber = String(body.account_number || "").replace(/\D/g, "");
-    const subaccount = String(body.paystack_subaccount_code || "").trim();
+    const subaccount = cleanText(body.paystack_subaccount_code, 80);
 
     if (!bankName || bankName.length < 2) {
       return NextResponse.json(

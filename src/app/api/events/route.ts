@@ -3,6 +3,7 @@ import { getDb, toPlainArray } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { slugify } from "@/lib/format";
 import { sendAdminEventReviewAlertEmail } from "@/lib/email";
+import { cleanSafeMediaUrl, cleanText } from "@/lib/sanitize";
 
 export async function GET(req: Request) {
   try {
@@ -103,24 +104,27 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const title = String(body.title || "").trim();
-    const tagline = String(body.tagline || "").trim();
-    const description = String(body.description || "").trim();
-    const vibe = String(body.vibe || "Parties").trim();
-    const city = String(body.city || "Lagos").trim();
-    const venue = String(body.venue || "").trim();
-    const address = String(body.address || "").trim();
-    const eventDate = String(body.event_date || "").trim();
-    const doorsOpen = String(body.doors_open || "8:00 PM").trim();
-    const coverImage = String(body.cover_image || "").trim();
+    const title = cleanText(body.title, 140);
+    const tagline = cleanText(body.tagline, 220);
+    const description = cleanText(body.description, 5000, { multiline: true });
+    const vibe = cleanText(body.vibe || "Parties", 40);
+    const city = cleanText(body.city || "Lagos", 60);
+    const venue = cleanText(body.venue, 140);
+    const address = cleanText(body.address, 240);
+    const eventDate = cleanText(body.event_date, 64);
+    const doorsOpen = cleanText(body.doors_open || "8:00 PM", 80);
+    const coverImage = cleanSafeMediaUrl(body.cover_image);
     const highlights = Array.isArray(body.highlights)
-      ? body.highlights.map((h: unknown) => String(h).trim()).filter(Boolean)
+      ? body.highlights
+          .map((h: unknown) => cleanText(h, 160))
+          .filter(Boolean)
+          .slice(0, 10)
       : [];
-    const tiers = Array.isArray(body.tiers) ? body.tiers : [];
+    const tiers = Array.isArray(body.tiers) ? body.tiers.slice(0, 10) : [];
 
     if (!title || !venue || !eventDate || !description || !coverImage || tiers.length === 0) {
       return NextResponse.json(
-        { error: "Title, venue, date, description, cover photo, and at least one ticket tier are required." },
+        { error: "Title, venue, date, description, valid cover photo, and at least one ticket tier are required." },
         { status: 400 }
       );
     }

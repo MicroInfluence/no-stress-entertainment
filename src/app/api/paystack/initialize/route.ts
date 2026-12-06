@@ -9,6 +9,7 @@ import {
   normalizePhoneNumber,
   rateLimitResponse,
 } from "@/lib/rate-limit";
+import { cleanEmail, cleanText } from "@/lib/sanitize";
 
 export async function POST(req: Request) {
   try {
@@ -16,9 +17,9 @@ export async function POST(req: Request) {
     const eventId = Number(body.event_id);
     const tierId = Number(body.tier_id);
     const requestedQty = Math.round(Number(body.quantity) || 1);
-    const buyerName = String(body.buyer_name || "").trim();
-    const buyerEmail = String(body.buyer_email || "").trim().toLowerCase();
-    const buyerPhone = String(body.buyer_phone || "").trim();
+    const buyerName = cleanText(body.buyer_name, 120);
+    const buyerEmail = cleanEmail(body.buyer_email);
+    const buyerPhone = cleanText(body.buyer_phone, 32);
     const normalizedPhone = normalizePhoneNumber(buyerPhone);
 
     if (requestedQty > 1) {
