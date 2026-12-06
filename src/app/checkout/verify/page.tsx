@@ -103,14 +103,22 @@ function VerifyContent() {
       <section className="portal-header">
         <div className="container">
           <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }} className="badge badge-success">
-            Payment Verified
+            {Number(result.order.total_ngn) === 0 ? "Free Entry Confirmed" : "Payment Verified"}
           </div>
           <h1 style={{ fontSize: "clamp(28px, 4vw, 42px)", color: "#fff", marginTop: 12 }}>
             You&apos;re Going to {result.event.title}!
           </h1>
           <p style={{ color: "var(--nse-muted-dark)", marginTop: 8, fontSize: 15 }}>
-            Paid <strong style={{ color: "#fff" }}>{formatNaira(Number(result.order.total_ngn))}</strong>{" "}
-            via {result.order.payment_channel.replace("_", " ").toUpperCase()} · Reference{" "}
+            {Number(result.order.total_ngn) === 0 ? (
+              <>
+                <strong style={{ color: "#fff" }}>FREE ENTRY</strong> · Reference{" "}
+              </>
+            ) : (
+              <>
+                Paid <strong style={{ color: "#fff" }}>{formatNaira(Number(result.order.total_ngn))}</strong>{" "}
+                via {result.order.payment_channel.replace("_", " ").toUpperCase()} · Reference{" "}
+              </>
+            )}
             <span className="mono" style={{ color: "#6ba4ff" }}>
               {result.order.reference}
             </span>

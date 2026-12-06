@@ -83,6 +83,7 @@ export const EVENT_VIBES = [
 export type EventVibe = (typeof EVENT_VIBES)[number];
 
 export const CURATED_COVERS = [
+  { label: "Vickijazz Live 2.0 Poster", url: "/images/event-vickijazz-live-2.jpg" },
   { label: "Blue Wave Concert Stage", url: "/images/hero-concert.jpg" },
   { label: "Skyline Rooftop DJ Night", url: "/images/event-turnup.jpg" },
   { label: "Spotlight Comedy Theater", url: "/images/event-comedy.jpg" },

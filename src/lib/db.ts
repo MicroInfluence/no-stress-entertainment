@@ -1,10 +1,29 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import bcrypt from "bcryptjs";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DB_PATH = path.join(DATA_DIR, "nostress.db");
+function resolveWritableDbPath(): string {
+  const preferredDir =
+    process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+      ? path.join(os.tmpdir(), "nse-data")
+      : path.join(process.cwd(), "data");
+
+  try {
+    if (!fs.existsSync(preferredDir)) {
+      fs.mkdirSync(preferredDir, { recursive: true });
+    }
+    fs.accessSync(preferredDir, fs.constants.W_OK);
+    return path.join(preferredDir, "nostress.db");
+  } catch {
+    const fallbackDir = path.join(os.tmpdir(), "nse-data");
+    if (!fs.existsSync(fallbackDir)) {
+      fs.mkdirSync(fallbackDir, { recursive: true });
+    }
+    return path.join(fallbackDir, "nostress.db");
+  }
+}
 
 declare global {
   var __nseDb: DatabaseSync | undefined;
@@ -22,10 +41,8 @@ export function toPlainArray<T>(rows: unknown[]): T[] {
 
 export function getDb(): DatabaseSync {
   if (!globalThis.__nseDb) {
-    if (!fs.existsSync(DATA_DIR)) {
-      fs.mkdirSync(DATA_DIR, { recursive: true });
-    }
-    const db = new DatabaseSync(DB_PATH);
+    const dbPath = resolveWritableDbPath();
+    const db = new DatabaseSync(dbPath);
     db.exec("PRAGMA journal_mode = WAL;");
     db.exec("PRAGMA foreign_keys = ON;");
     initSchema(db);
@@ -34,6 +51,7 @@ export function getDb(): DatabaseSync {
 
   if (!globalThis.__nseDbSeeded) {
     seedDatabaseIfEmpty(globalThis.__nseDb);
+    ensureFlagshipEvent(globalThis.__nseDb);
     globalThis.__nseDbSeeded = true;
   }
 
@@ -285,6 +303,39 @@ function seedDatabaseIfEmpty(db: DatabaseSync) {
 
   const eventsSeed = [
     {
+      slug: "vickijazz-live-2",
+      organizerId: adminId,
+      title: "Vickijazz Live 2.0",
+      tagline: "Packaged by No Stress Ent. × Inimex Ent. — Live concert experience in Bayelsa.",
+      description:
+        "No Stress Entertainment and Inimex Entertainment present Vickijazz Live 2.0 on December 23, 2026 in Bayelsa. Experience a high-energy live performance, full live band, surprise guest appearances, and zero-queue QR gate entry. For sponsorship & inquiries: +234 803 083 4373.",
+      vibe: "Live Music",
+      city: "Bayelsa",
+      venue: "Bayelsa (Venue TBA)",
+      address: "Yenagoa, Bayelsa State — Sponsorship & Inquiries: +234 803 083 4373",
+      eventDate: "2026-12-23T18:00:00.000Z",
+      doorsOpen: "6:00 PM",
+      coverImage: "/images/event-vickijazz-live-2.jpg",
+      featured: 1,
+      status: "published",
+      highlights: [
+        "Headliner: Vickijazz Live 2.0",
+        "Packaged by No Stress Ent. & Inimex Ent.",
+        "Live Band & Surprise Guest Performances",
+        "Instant QR Express Gate Entry",
+      ],
+      tiers: [
+        {
+          name: "Free General Entry",
+          description: "Complimentary concert admission — register for your instant QR gate pass.",
+          price: 0,
+          total: 1000,
+          sold: 0,
+          perks: ["Free Concert Entry", "Fast-Track QR Pass"],
+        },
+      ],
+    },
+    {
       slug: "blue-wave-festival-lagos",
       organizerId: orgId,
       title: "Blue Wave Festival 2026",
@@ -295,10 +346,10 @@ function seedDatabaseIfEmpty(db: DatabaseSync) {
       city: "Lagos",
       venue: "Eko Energy City Arena",
       address: "Ahmadu Bello Way, Victoria Island, Lagos",
-      eventDate: futureIso(18, 19, 0),
+      eventDate: futureIso(25, 19, 0),
       doorsOpen: "6:00 PM",
       coverImage: "/images/hero-concert.jpg",
-      featured: 1,
+      featured: 0,
       status: "published",
       highlights: [
         "12+ Top Afrobeats & Alté Artists",
@@ -605,8 +656,8 @@ function seedDatabaseIfEmpty(db: DatabaseSync) {
     "Adaeze Okafor",
     "ada@nostress.ng",
     "+234 818 552 0912",
-    createdEventIds[0],
-    createdTierIds[0][1], // Blue Circle VIP
+    createdEventIds[1],
+    createdTierIds[1][1], // Blue Circle VIP
     1,
     45000,
     2250,
@@ -618,8 +669,8 @@ function seedDatabaseIfEmpty(db: DatabaseSync) {
   insertTicket.run(
     "NSE-WAVE-94K2",
     Number(ord1.lastInsertRowid),
-    createdEventIds[0],
-    createdTierIds[0][1],
+    createdEventIds[1],
+    createdTierIds[1][1],
     visitorId,
     "Adaeze Okafor",
     "ada@nostress.ng",
@@ -633,8 +684,8 @@ function seedDatabaseIfEmpty(db: DatabaseSync) {
     "Adaeze Okafor",
     "ada@nostress.ng",
     "+234 818 552 0912",
-    createdEventIds[1],
-    createdTierIds[1][0], // Rooftop Entry
+    createdEventIds[2],
+    createdTierIds[2][0], // Rooftop Entry
     2,
     12000,
     1200,
@@ -646,8 +697,8 @@ function seedDatabaseIfEmpty(db: DatabaseSync) {
   insertTicket.run(
     "NSE-SKYL-31M8",
     Number(ord2.lastInsertRowid),
-    createdEventIds[1],
-    createdTierIds[1][0],
+    createdEventIds[2],
+    createdTierIds[2][0],
     visitorId,
     "Adaeze Okafor",
     "ada@nostress.ng",
@@ -657,8 +708,8 @@ function seedDatabaseIfEmpty(db: DatabaseSync) {
   insertTicket.run(
     "NSE-SKYL-55P4",
     Number(ord2.lastInsertRowid),
-    createdEventIds[1],
-    createdTierIds[1][0],
+    createdEventIds[2],
+    createdTierIds[2][0],
     visitorId,
     "Adaeze Okafor (Guest +1)",
     "ada@nostress.ng",
@@ -672,8 +723,8 @@ function seedDatabaseIfEmpty(db: DatabaseSync) {
     "Femi Adeyemi",
     "femi.adeyemi@gmail.com",
     "+234 805 229 8811",
-    createdEventIds[5],
-    createdTierIds[5][0],
+    createdEventIds[6],
+    createdTierIds[6][0],
     2,
     50000,
     5000,
@@ -685,8 +736,8 @@ function seedDatabaseIfEmpty(db: DatabaseSync) {
   insertTicket.run(
     "NSE-GALA-77Q1",
     Number(ord3.lastInsertRowid),
-    createdEventIds[5],
-    createdTierIds[5][0],
+    createdEventIds[6],
+    createdTierIds[6][0],
     null,
     "Femi Adeyemi",
     "femi.adeyemi@gmail.com",
@@ -697,11 +748,11 @@ function seedDatabaseIfEmpty(db: DatabaseSync) {
   // Saved events for Adaeze
   db.prepare("INSERT INTO saved_events (user_id, event_id) VALUES (?, ?)").run(
     visitorId,
-    createdEventIds[3]
+    createdEventIds[0]
   );
   db.prepare("INSERT INTO saved_events (user_id, event_id) VALUES (?, ?)").run(
     visitorId,
-    createdEventIds[5]
+    createdEventIds[4]
   );
 
   // Seed organizer payout
@@ -783,5 +834,57 @@ function seedDatabaseIfEmpty(db: DatabaseSync) {
     "resolved",
     "Sent organizer onboarding guide & verified Paystack subaccount details.",
     "-1 days"
+  );
+}
+
+function ensureFlagshipEvent(db: DatabaseSync) {
+  const existing = db
+    .prepare("SELECT id FROM events WHERE slug = ?")
+    .get("vickijazz-live-2") as { id: number } | undefined;
+
+  if (existing) return;
+
+  const admin = db
+    .prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1")
+    .get() as { id: number } | undefined;
+  const organizerId = admin ? Number(admin.id) : 1;
+
+  db.prepare("UPDATE events SET featured = 0 WHERE slug != ?").run("vickijazz-live-2");
+
+  const res = db
+    .prepare(
+      `INSERT INTO events (slug, organizer_id, title, tagline, description, vibe, city, venue, address, event_date, doors_open, cover_image, featured, status, highlights_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'published', ?)`
+    )
+    .run(
+      "vickijazz-live-2",
+      organizerId,
+      "Vickijazz Live 2.0",
+      "Packaged by No Stress Ent. × Inimex Ent. — Live concert experience in Bayelsa.",
+      "No Stress Entertainment and Inimex Entertainment present Vickijazz Live 2.0 on December 23, 2026 in Bayelsa. Experience a high-energy live performance, full live band, surprise guest appearances, and zero-queue QR gate entry. For sponsorship & inquiries: +234 803 083 4373.",
+      "Live Music",
+      "Bayelsa",
+      "Bayelsa (Venue TBA)",
+      "Yenagoa, Bayelsa State — Sponsorship & Inquiries: +234 803 083 4373",
+      "2026-12-23T18:00:00.000Z",
+      "6:00 PM",
+      "/images/event-vickijazz-live-2.jpg",
+      JSON.stringify([
+        "Headliner: Vickijazz Live 2.0",
+        "Packaged by No Stress Ent. & Inimex Ent.",
+        "Live Band & Surprise Guest Performances",
+        "Instant QR Express Gate Entry",
+      ])
+    );
+
+  const eventId = Number(res.lastInsertRowid);
+  db.prepare(
+    `INSERT INTO ticket_tiers (event_id, name, description, price_ngn, quantity_total, quantity_sold, perks_json)
+     VALUES (?, ?, ?, 0, 1000, 0, ?)`
+  ).run(
+    eventId,
+    "Free General Entry",
+    "Complimentary concert admission — register for your instant QR gate pass.",
+    JSON.stringify(["Free Concert Entry", "Fast-Track QR Pass"])
   );
 }

@@ -25,7 +25,7 @@ function DiscoverContent() {
   const [events, setEvents] = useState<DiscoverEventItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [vibe, setVibe] = useState<string>(searchParams.get("vibe") || "All");
-  const [city, setCity] = useState<string>(searchParams.get("city") || "Lagos");
+  const [city, setCity] = useState<string>(searchParams.get("city") || "All Cities");
   const [query, setQuery] = useState<string>(searchParams.get("q") || "");
   const [sortBy, setSortBy] = useState<SortOption>("soonest");
 
@@ -121,7 +121,7 @@ function DiscoverContent() {
     setSurprisePick(pick);
   }
 
-  const hasActiveFilters = vibe !== "All" || query.trim() !== "";
+  const hasActiveFilters = vibe !== "All" || city !== "All Cities" || query.trim() !== "";
 
   return (
     <main>
@@ -160,6 +160,8 @@ function DiscoverContent() {
               value={city}
               onChange={(e) => setCity(e.target.value)}
             >
+              <option value="All Cities">All Cities</option>
+              <option value="Bayelsa">Bayelsa</option>
               <option value="Lagos">Lagos</option>
             </select>
           </div>
@@ -220,7 +222,7 @@ function DiscoverContent() {
                   className="btn btn-outline btn-sm"
                   onClick={() => {
                     setVibe("All");
-                    setCity("Lagos");
+                    setCity("All Cities");
                     setQuery("");
                   }}
                 >

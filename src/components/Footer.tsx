@@ -46,7 +46,7 @@ export function Footer() {
               <div className="brand-mark">NSE</div>
               <div>
                 <span className="brand-text-main">No Stress Entertainment</span>
-                <span className="brand-text-sub">Lagos, Nigeria</span>
+                <span className="brand-text-sub">Lagos · Bayelsa</span>
               </div>
             </div>
             <p style={{ maxWidth: 340, lineHeight: 1.65 }}>

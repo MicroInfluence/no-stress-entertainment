@@ -9,6 +9,12 @@ import { WhatsAppConcierge } from "@/components/WhatsAppConcierge";
 import { Footer } from "@/components/Footer";
 import { ScrollAnimator } from "@/components/ScrollAnimator";
 import { resolvePortalFromHost } from "@/lib/subdomains";
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TAGLINE,
+  getSiteUrl,
+} from "@/lib/site";
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -31,11 +37,85 @@ export const viewport: Viewport = {
   themeColor: "#070a12",
 };
 
-export const metadata: Metadata = {
-  title: "No Stress Entertainment — Seamless Event Ticketing & Live Experiences",
-  description:
-    "Discover concerts, rooftop nights, stand-up comedy, and VIP galas across Nigeria. Book seamlessly and get instant scannable QR e-tickets.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const headerStore = await headers();
+  const host = headerStore.get("host") || "localhost:3000";
+  const portal = resolvePortalFromHost(host);
+  const siteUrl = getSiteUrl();
+
+  if (portal === "organizer") {
+    return {
+      metadataBase: new URL(siteUrl),
+      title: `Organizer Portal | ${SITE_NAME}`,
+      description: "Dedicated event publishing, QR gate verification, and settlement portal for No Stress Entertainment organizers.",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  if (portal === "admin") {
+    return {
+      metadataBase: new URL(siteUrl),
+      title: `Admin Command Center | ${SITE_NAME}`,
+      description: "Restricted HQ governance console for No Stress Entertainment.",
+      robots: { index: false, follow: false },
+    };
+  }
+
+  return {
+    metadataBase: new URL(siteUrl),
+    applicationName: SITE_NAME,
+    title: {
+      default: `${SITE_NAME} — ${SITE_TAGLINE}`,
+      template: `%s | ${SITE_NAME}`,
+    },
+    description: SITE_DESCRIPTION,
+    keywords: [
+      "No Stress Entertainment",
+      "NSE",
+      "Lagos events",
+      "Bayelsa events",
+      "Vickijazz Live 2.0",
+      "Nigeria event tickets",
+      "Afrobeats concerts",
+      "QR e-tickets",
+      "VIP tables Lagos",
+    ],
+    authors: [
+      { name: SITE_NAME, url: siteUrl },
+      { name: "MicroInfluence", url: "https://microinfluence.com.ng" },
+    ],
+    creator: "MicroInfluence",
+    publisher: SITE_NAME,
+    alternates: {
+      canonical: "/",
+    },
+    manifest: "/manifest.webmanifest",
+    openGraph: {
+      type: "website",
+      locale: "en_NG",
+      url: siteUrl,
+      siteName: SITE_NAME,
+      title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+      description: SITE_DESCRIPTION,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${SITE_NAME} — ${SITE_TAGLINE}`,
+      description: SITE_DESCRIPTION,
+    },
+    robots: {
+      index: true,
+      follow: true,
+      googleBot: {
+        index: true,
+        follow: true,
+        "max-image-preview": "large",
+        "max-snippet": -1,
+        "max-video-preview": -1,
+      },
+    },
+  };
+}
 
 export default async function RootLayout({
   children,
@@ -45,6 +125,43 @@ export default async function RootLayout({
   const headerStore = await headers();
   const host = headerStore.get("host") || "localhost:3000";
   const portal = resolvePortalFromHost(host);
+  const siteUrl = getSiteUrl();
+
+  const jsonLd =
+    portal === "public"
+      ? {
+          "@context": "https://schema.org",
+          "@graph": [
+            {
+              "@type": "Organization",
+              "@id": `${siteUrl}/#organization`,
+              name: SITE_NAME,
+              alternateName: "NSE",
+              url: siteUrl,
+              logo: `${siteUrl}/apple-icon`,
+              email: "hello@nostress.ng",
+              telephone: "+2348091112233",
+              address: {
+                "@type": "PostalAddress",
+                addressLocality: "Victoria Island, Lagos",
+                addressCountry: "NG",
+              },
+            },
+            {
+              "@type": "WebSite",
+              "@id": `${siteUrl}/#website`,
+              name: SITE_NAME,
+              url: siteUrl,
+              publisher: { "@id": `${siteUrl}/#organization` },
+              potentialAction: {
+                "@type": "SearchAction",
+                target: `${siteUrl}/discover?q={search_term_string}`,
+                "query-input": "required name=search_term_string",
+              },
+            },
+          ],
+        }
+      : null;
 
   return (
     <html
@@ -53,6 +170,12 @@ export default async function RootLayout({
       className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
       <body>
+        {jsonLd && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+          />
+        )}
         <ScrollAnimator />
         <AuthProvider initialPortal={portal} initialHost={host}>
           <div className="app-shell">

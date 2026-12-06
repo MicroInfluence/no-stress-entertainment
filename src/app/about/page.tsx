@@ -79,7 +79,7 @@ export default function AboutPage() {
             Curating Unforgettable Live Nights Without the Gate Chaos.
           </h1>
           <p style={{ color: "var(--nse-muted-dark)", marginTop: 14, maxWidth: 660, fontSize: 16, lineHeight: 1.65 }}>
-            No Stress Entertainment is a Lagos live-events firm and digital ticketing platform connecting guests to concerts, rooftop Amapiano sessions, stand-up comedy, beachfront lounges, and VIP galas across Lagos.
+            No Stress Entertainment is a Nigerian live-events firm and digital ticketing platform connecting guests to concerts, rooftop Amapiano sessions, stand-up comedy, beachfront lounges, and VIP galas across Lagos and Bayelsa.
           </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 24 }}>
             <Link href="/discover" className="btn btn-primary btn-lg">
@@ -97,8 +97,8 @@ export default function AboutPage() {
         <div className="container">
           <div className="kpi-grid" data-reveal="" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
             <div className="kpi-card dark">
-              <div className="kpi-label">Active City</div>
-              <div className="kpi-value">Lagos</div>
+              <div className="kpi-label">Active Locations</div>
+              <div className="kpi-value">Lagos · Bayelsa</div>
               <div style={{ fontSize: 12, color: "#6ba4ff", marginTop: 6 }}>
                 Curated venues &amp; flagship arenas
               </div>

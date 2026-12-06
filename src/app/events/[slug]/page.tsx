@@ -149,7 +149,7 @@ export default function EventDetailPage({
         return;
       }
 
-      if (data.mode === "live") {
+      if (data.mode === "live" || data.mode === "free") {
         window.location.href = data.authorizationUrl;
         return;
       }
@@ -258,15 +258,15 @@ export default function EventDetailPage({
                   }}
                 >
                   <span style={{ fontSize: 12, color: "var(--nse-slate)", fontWeight: 600 }}>
-                    Passes From
+                    {minPrice === 0 ? "Entry" : "Passes From"}
                   </span>
                   <span className="mono" style={{ fontSize: 20, fontWeight: 800, color: "var(--nse-ink)" }}>
-                    {formatNaira(minPrice)}
+                    {minPrice === 0 ? "FREE" : formatNaira(minPrice)}
                   </span>
                 </div>
 
                 <a href="#ticket-checkout" className="btn btn-primary btn-full">
-                  Book Now
+                  {minPrice === 0 ? "Claim Free Pass" : "Book Now"}
                 </a>
 
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
@@ -378,7 +378,7 @@ export default function EventDetailPage({
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
                       <div style={{ fontWeight: 800, fontSize: 15 }}>{t.name}</div>
                       <div className="mono" style={{ fontWeight: 800, fontSize: 16, color: "var(--nse-blue)" }}>
-                        {formatNaira(t.price_ngn)}
+                        {t.price_ngn === 0 ? "FREE" : formatNaira(t.price_ngn)}
                       </div>
                     </div>
                     {t.description && (
@@ -500,15 +500,17 @@ export default function EventDetailPage({
                     {quantity}× {activeTier?.name}
                   </span>
                   <span className="mono" style={{ fontWeight: 600 }}>
-                    {formatNaira(subtotal)}
+                    {subtotal === 0 ? "FREE" : formatNaira(subtotal)}
                   </span>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-                  <span style={{ color: "var(--nse-slate)" }}>No Stress Service Fee (5% capped)</span>
-                  <span className="mono" style={{ fontWeight: 600 }}>
-                    {formatNaira(serviceFee)}
-                  </span>
-                </div>
+                {serviceFee > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                    <span style={{ color: "var(--nse-slate)" }}>No Stress Service Fee (5% capped)</span>
+                    <span className="mono" style={{ fontWeight: 600 }}>
+                      {formatNaira(serviceFee)}
+                    </span>
+                  </div>
+                )}
                 <div
                   style={{
                     display: "flex",
@@ -519,9 +521,9 @@ export default function EventDetailPage({
                     fontSize: 16,
                   }}
                 >
-                  <span>Total (NGN)</span>
+                  <span>{total === 0 ? "Total" : "Total (NGN)"}</span>
                   <span className="mono" style={{ color: "var(--nse-blue)" }}>
-                    {formatNaira(total)}
+                    {total === 0 ? "FREE" : formatNaira(total)}
                   </span>
                 </div>
               </div>
@@ -533,7 +535,11 @@ export default function EventDetailPage({
                 id="checkout-paystack-submit-btn"
               >
                 {initializing
-                  ? "Preparing Checkout..."
+                  ? total === 0
+                    ? "Issuing Free QR Pass..."
+                    : "Preparing Checkout..."
+                  : total === 0
+                  ? "Claim Free QR Pass"
                   : `Pay ${formatNaira(total)}`}
               </button>
 
@@ -545,7 +551,7 @@ export default function EventDetailPage({
                   color: "var(--nse-slate)",
                 }}
               >
-                Secure Checkout · Instant QR Ticket
+                {total === 0 ? "Free Registration · Instant QR Ticket" : "Secure Checkout · Instant QR Ticket"}
               </div>
             </form>
           </aside>

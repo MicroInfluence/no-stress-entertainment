@@ -133,7 +133,7 @@ export function TicketStubCard({ ticket }: { ticket: TicketItemData }) {
                   <div>
                     <span className="nse-ticket-meta-k">Value</span>
                     <span className="nse-ticket-meta-v mono">
-                      {formatNaira(Number(ticket.price_ngn))}
+                      {Number(ticket.price_ngn) === 0 ? "FREE" : formatNaira(Number(ticket.price_ngn))}
                     </span>
                   </div>
                 )}

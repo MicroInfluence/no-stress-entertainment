@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, toPlain } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { calculateServiceFee, generatePaystackReference } from "@/lib/format";
-import { initializePaystackTransaction } from "@/lib/paystack";
+import { fulfillPaidOrder, initializePaystackTransaction } from "@/lib/paystack";
 
 export async function POST(req: Request) {
   try {
@@ -74,6 +74,34 @@ export async function POST(req: Request) {
     const serviceFee = calculateServiceFee(subtotal);
     const totalNgn = subtotal + serviceFee;
     const reference = generatePaystackReference();
+
+    // Instant fulfillment for FREE passes (skip payment gateway)
+    if (totalNgn === 0) {
+      db.prepare(
+        `INSERT INTO orders (reference, user_id, buyer_name, buyer_email, buyer_phone, event_id, tier_id, quantity, unit_price_ngn, service_fee_ngn, total_ngn, currency, payment_status, payment_channel, paystack_access_code)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 'NGN', 'pending', 'free_pass', '')`
+      ).run(
+        reference,
+        user?.id ?? null,
+        buyerName,
+        buyerEmail,
+        buyerPhone,
+        ev.id,
+        tier.id,
+        quantity
+      );
+
+      fulfillPaidOrder(reference, "free_pass", {
+        event: "free_pass.issued",
+        data: { reference, amount: 0, currency: "NGN", channel: "free_pass" },
+      });
+
+      return NextResponse.json({
+        mode: "free",
+        reference,
+        authorizationUrl: `/checkout/verify?reference=${encodeURIComponent(reference)}&channel=free_pass`,
+      });
+    }
 
     const origin =
       req.headers.get("origin") ||

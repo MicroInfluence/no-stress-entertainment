@@ -58,7 +58,10 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
-    const flagship = events.find((e) => e.featured === 1) || events[0];
+    const flagship =
+    events.find((e) => e.slug === "vickijazz-live-2") ||
+    events.find((e) => e.featured === 1) ||
+    events[0];
     const targetMs = flagship
       ? new Date(flagship.event_date).getTime()
       : Date.now() + 18 * 86400 * 1000;
@@ -109,7 +112,10 @@ export default function HomePage() {
     }
   }
 
-  const flagship = events.find((e) => e.featured === 1) || events[0];
+  const flagship =
+    events.find((e) => e.slug === "vickijazz-live-2") ||
+    events.find((e) => e.featured === 1) ||
+    events[0];
   const featuredPreview = events.slice(0, 3);
 
   return (
@@ -119,13 +125,13 @@ export default function HomePage() {
         <div
           className="hero-bg"
           style={{
-            backgroundImage: `url('${flagship?.cover_image || "/images/hero-concert.jpg"}')`,
+            backgroundImage: `url('${flagship?.cover_image || "/images/event-vickijazz-live-2.jpg"}')`,
           }}
         />
         <div className="hero-scrim" />
         <div className="container hero-grid">
           <div>
-            <div className="eyebrow">Lagos, Nigeria</div>
+            <div className="eyebrow">Lagos · Bayelsa</div>
             <h1>
               Live Nights.
               <br />
@@ -149,8 +155,8 @@ export default function HomePage() {
           <aside className="flagship-card">
             <div className="flagship-media">
               <img
-                src={flagship?.cover_image || "/images/hero-concert.jpg"}
-                alt={flagship?.title || "Blue Wave Festival 2026"}
+                src={flagship?.cover_image || "/images/event-vickijazz-live-2.jpg"}
+                alt={flagship?.title || "Vickijazz Live 2.0"}
               />
               <span className="flagship-media-badge">Flagship Experience</span>
             </div>
@@ -168,15 +174,15 @@ export default function HomePage() {
                   {flagship ? formatEventDate(flagship.event_date) : "Upcoming"}
                 </span>
                 <span style={{ color: "var(--nse-muted-dark)" }}>
-                  {flagship ? `${flagship.venue}, ${flagship.city}` : "Victoria Island, Lagos"}
+                  {flagship ? `${flagship.venue}, ${flagship.city}` : "Yenagoa, Bayelsa"}
                 </span>
               </div>
 
               <h2 style={{ fontSize: 21, color: "#fff" }}>
-                {flagship?.title || "Blue Wave Festival 2026"}
+                {flagship?.title || "Vickijazz Live 2.0"}
               </h2>
               <p style={{ fontSize: 13, color: "var(--nse-muted-dark)", marginTop: 4 }}>
-                {flagship?.tagline || "12+ Headliners · Express QR Gates · Curated Food Village"}
+                {flagship?.tagline || "Packaged by No Stress Ent. × Inimex Ent. — Live concert experience in Bayelsa."}
               </p>
 
               <div className="countdown-grid">
@@ -209,14 +215,14 @@ export default function HomePage() {
               >
                 <div>
                   <div style={{ fontSize: 11, color: "var(--nse-muted-dark)", textTransform: "uppercase", fontWeight: 700 }}>
-                    Starting From
+                    {flagship?.min_price_ngn === 0 ? "Entry" : "Starting From"}
                   </div>
                   <div className="mono" style={{ fontSize: 19, fontWeight: 800, color: "#fff" }}>
-                    {formatNaira(flagship?.min_price_ngn || 15000)}
+                    {flagship ? (flagship.min_price_ngn === 0 ? "FREE" : formatNaira(flagship.min_price_ngn)) : "FREE"}
                   </div>
                 </div>
                 <Link
-                  href={`/events/${flagship?.slug || "blue-wave-festival-lagos"}`}
+                  href={`/events/${flagship?.slug || "vickijazz-live-2"}`}
                   className="btn btn-white"
                   id="hero-flagship-book-btn"
                 >

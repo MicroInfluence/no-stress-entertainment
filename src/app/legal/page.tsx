@@ -1,5 +1,15 @@
+import type { Metadata } from "next";
 import React from "react";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Terms, Privacy & Refund Policy",
+  description:
+    "Policies governing ticket purchases, settlements, QR gate admission, and attendee privacy on No Stress Entertainment.",
+  alternates: {
+    canonical: "/legal",
+  },
+};
 
 export default function LegalPage() {
   return (

@@ -740,6 +740,7 @@ export default function OrganizerPage() {
                           value={city}
                           onChange={(e) => setCity(e.target.value)}
                         >
+                          <option value="Bayelsa">Bayelsa</option>
                           <option value="Lagos">Lagos</option>
                         </select>
                       </div>
