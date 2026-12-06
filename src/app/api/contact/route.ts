@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { sendAdminContactAlertEmail } from "@/lib/email";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
@@ -21,6 +22,15 @@ export async function POST(req: Request) {
     }
 
     const db = await getDb();
+    const ip = getClientIp(req);
+    const contactLimit = await checkRateLimit(db, `contact:ip:${ip}`, 5, 15 * 60);
+    if (!contactLimit.allowed) {
+      return rateLimitResponse(
+        contactLimit.retryAfterSeconds,
+        "Too many inquiries sent recently. Please wait a few minutes."
+      );
+    }
+
     await db.run(
       `INSERT INTO contact_messages (name, email, phone, channel, subject, message, status)
        VALUES (?, ?, ?, ?, ?, ?, 'unread')`,

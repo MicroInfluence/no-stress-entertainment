@@ -90,7 +90,7 @@ async function applyEventChanges(
     changes.address !== undefined ? changes.address.trim() : String(current.address || "");
   const nextDate = normalizeEventDate(changes.event_date, String(current.event_date));
   const nextDoors = changes.doors_open?.trim() || String(current.doors_open || "6:00 PM");
-  const nextCover = changes.cover_image?.trim() || String(current.cover_image || "/images/hero-concert.jpg");
+  const nextCover = changes.cover_image?.trim() || String(current.cover_image || "");
   const nextHighlights =
     changes.highlights !== undefined
       ? JSON.stringify(changes.highlights)
@@ -376,7 +376,7 @@ export async function PATCH(
       event_date: normalizeEventDate(body.event_date, String(existing.event_date)),
       doors_open: String(body.doors_open ?? existing.doors_open ?? "6:00 PM").trim(),
       cover_image: String(
-        body.cover_image ?? existing.cover_image ?? "/images/hero-concert.jpg"
+        body.cover_image ?? existing.cover_image ?? ""
       ).trim(),
       highlights:
         body.highlights !== undefined

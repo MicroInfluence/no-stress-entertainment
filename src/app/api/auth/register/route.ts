@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { getDb } from "@/lib/db";
 import { setSessionCookie, UserRole } from "@/lib/auth";
 import { resolvePortalFromHost } from "@/lib/subdomains";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
@@ -40,6 +41,17 @@ export async function POST(req: Request) {
     }
 
     const db = await getDb();
+    const ip = getClientIp(req);
+
+    // Rate limit account creation across both attendee and organizer portals
+    const regLimit = await checkRateLimit(db, `register:ip:${ip}`, 3, 60 * 60);
+    if (!regLimit.allowed) {
+      return rateLimitResponse(
+        regLimit.retryAfterSeconds,
+        "Too many accounts created from this network. Please try again later."
+      );
+    }
+
     const existing = await db.first(
       "SELECT id FROM users WHERE LOWER(email) = ?",
       email

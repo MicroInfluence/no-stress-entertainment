@@ -4,6 +4,7 @@ import { getDb, getMediaBucket, toPlain, toPlainArray } from "@/lib/db";
 import { BANK_TRANSFER_ACCOUNTS } from "@/lib/bank-accounts";
 import { generateTicketQrDataUrl } from "@/lib/qr";
 import { sendAdminTransferAlertEmail } from "@/lib/email";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 const ALLOWED_RECEIPT_TYPES = new Set([
   "image/jpeg",
@@ -113,6 +114,15 @@ export async function POST(req: Request) {
     }
 
     const db = await getDb();
+    const ip = getClientIp(req);
+    const uploadLimit = await checkRateLimit(db, `transfer:ip:${ip}`, 5, 15 * 60);
+    if (!uploadLimit.allowed) {
+      return rateLimitResponse(
+        uploadLimit.retryAfterSeconds,
+        "Too many receipt uploads. Please wait before submitting again."
+      );
+    }
+
     const orderRow = await db.first<Record<string, unknown>>(
       `SELECT o.id, o.reference, o.payment_status, o.buyer_name, o.buyer_email, o.buyer_phone,
               o.quantity, o.total_ngn, e.title AS event_title, tt.name AS tier_name

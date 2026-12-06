@@ -9,10 +9,6 @@ import {
   formatNaira,
 } from "@/lib/format";
 import { useAuth } from "@/components/AuthContext";
-import {
-  InitializedCheckout,
-  PaystackCheckoutModal,
-} from "@/components/PaystackCheckoutModal";
 import { EventCard, EventCardItem } from "@/components/EventCard";
 
 interface TierItem {
@@ -59,12 +55,11 @@ export default function EventDetailPage({
   const [relatedEvents, setRelatedEvents] = useState<EventCardItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedTierId, setSelectedTierId] = useState<number | null>(null);
-  const [quantity, setQuantity] = useState(1);
+  const quantity = 1;
   const [buyerName, setBuyerName] = useState("");
   const [buyerEmail, setBuyerEmail] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
   const [initializing, setInitializing] = useState(false);
-  const [checkoutData, setCheckoutData] = useState<InitializedCheckout | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -146,15 +141,20 @@ export default function EventDetailPage({
       const data = await res.json();
       if (!res.ok) {
         pushToast(data.error || "Could not start checkout.", "error");
+        if (data.existingReference) {
+          window.location.href = `/checkout/verify?reference=${encodeURIComponent(
+            data.existingReference
+          )}&mode=bank_transfer`;
+        }
         return;
       }
 
-      if (data.mode === "live" || data.mode === "free" || data.mode === "bank_transfer") {
+      if (data.authorizationUrl) {
         window.location.href = data.authorizationUrl;
         return;
       }
 
-      setCheckoutData(data as InitializedCheckout);
+      pushToast("Could not open checkout page. Please try again.", "error");
     } catch {
       pushToast("Network error starting checkout.", "error");
     } finally {
@@ -433,25 +433,9 @@ export default function EventDetailPage({
               }}
             >
               <span style={{ fontWeight: 700, fontSize: 14 }}>Quantity</span>
-              <div className="qty-stepper">
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  aria-label="Decrease quantity"
-                >
-                  −
-                </button>
-                <span>{quantity}</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setQuantity((q) => Math.min(10, activeTier?.remaining || 10, q + 1))
-                  }
-                  aria-label="Increase quantity"
-                >
-                  +
-                </button>
-              </div>
+              <span className="badge badge-blue" style={{ fontSize: 12 }}>
+                1 Pass (Limit 1 per email / phone)
+              </span>
             </div>
 
             <form onSubmit={handleStartPaystackCheckout}>
@@ -481,12 +465,15 @@ export default function EventDetailPage({
               </div>
 
               <div className="form-group">
-                <label className="form-label">WhatsApp / Phone (Optional)</label>
+                <label className="form-label">WhatsApp / Phone Number (Required)</label>
                 <input
                   className="input"
+                  type="tel"
+                  required
                   value={buyerPhone}
                   onChange={(e) => setBuyerPhone(e.target.value)}
-                  placeholder="+234 809 000 0000"
+                  placeholder="0814 000 0000"
+                  id="checkout-buyer-phone"
                 />
               </div>
 
@@ -586,11 +573,6 @@ export default function EventDetailPage({
           </div>
         </section>
       )}
-
-      <PaystackCheckoutModal
-        checkout={checkoutData}
-        onClose={() => setCheckoutData(null)}
-      />
     </main>
   );
 }

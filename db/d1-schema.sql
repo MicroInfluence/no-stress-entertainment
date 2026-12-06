@@ -1,4 +1,4 @@
--- No Stress Entertainment — Cloudflare D1 Schema (SQLite)
+-- No Stress Entertainment - Cloudflare D1 Schema (SQLite)
 
 CREATE TABLE IF NOT EXISTS users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22,13 +22,13 @@ CREATE TABLE IF NOT EXISTS events (
   title TEXT NOT NULL,
   tagline TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL,
-  vibe TEXT NOT NULL DEFAULT 'Turn Up',
+  vibe TEXT NOT NULL DEFAULT 'Parties',
   city TEXT NOT NULL DEFAULT 'Lagos',
   venue TEXT NOT NULL,
   address TEXT NOT NULL DEFAULT '',
   event_date TEXT NOT NULL,
   doors_open TEXT NOT NULL DEFAULT '6:00 PM',
-  cover_image TEXT NOT NULL DEFAULT '/images/hero-concert.jpg',
+  cover_image TEXT NOT NULL DEFAULT '',
   featured INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'published',
   highlights_json TEXT NOT NULL DEFAULT '[]',
@@ -167,6 +167,12 @@ CREATE TABLE IF NOT EXISTS media_assets (
   data_base64 TEXT NOT NULL,
   uploaded_by INTEGER,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS rate_limits (
+  rate_key TEXT PRIMARY KEY,
+  count INTEGER NOT NULL DEFAULT 1,
+  reset_at INTEGER NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS idx_events_status_featured_date ON events (status, featured DESC, event_date ASC);

@@ -1,18 +1,33 @@
 import { NextResponse } from "next/server";
-import { getDb, toPlain } from "@/lib/db";
+import { getDb, toPlain, toPlainArray } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { calculateServiceFee, generatePaystackReference } from "@/lib/format";
 import { fulfillPaidOrder, initializePaystackTransaction, isLivePaystackConfigured } from "@/lib/paystack";
+import {
+  checkRateLimit,
+  getClientIp,
+  normalizePhoneNumber,
+  rateLimitResponse,
+} from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
     const body = await req.json();
     const eventId = Number(body.event_id);
     const tierId = Number(body.tier_id);
-    const quantity = Math.max(1, Math.min(10, Math.round(Number(body.quantity) || 1)));
+    const requestedQty = Math.round(Number(body.quantity) || 1);
     const buyerName = String(body.buyer_name || "").trim();
     const buyerEmail = String(body.buyer_email || "").trim().toLowerCase();
     const buyerPhone = String(body.buyer_phone || "").trim();
+    const normalizedPhone = normalizePhoneNumber(buyerPhone);
+
+    if (requestedQty > 1) {
+      return NextResponse.json(
+        { error: "Limit is 1 ticket per person to prevent ticket reselling." },
+        { status: 400 }
+      );
+    }
+    const quantity = 1;
 
     if (!eventId || !tierId || !buyerName || !buyerEmail) {
       return NextResponse.json(
@@ -21,8 +36,78 @@ export async function POST(req: Request) {
       );
     }
 
+    if (!normalizedPhone || normalizedPhone.length < 10 || normalizedPhone.length > 15) {
+      return NextResponse.json(
+        { error: "Please enter a valid WhatsApp or phone number (e.g. 0814 000 0000)." },
+        { status: 400 }
+      );
+    }
+
     const db = await getDb();
+    const ip = getClientIp(req);
+    const checkoutLimit = await checkRateLimit(db, `checkout:ip:${ip}`, 6, 15 * 60);
+    if (!checkoutLimit.allowed) {
+      return rateLimitResponse(
+        checkoutLimit.retryAfterSeconds,
+        "Too many checkout requests from this network. Please wait a few minutes."
+      );
+    }
+
     const user = await getCurrentUser();
+
+    // Anti-reselling rule: 1 ticket per email or phone number per event
+    const activeEventOrders = toPlainArray<{
+      reference: string;
+      buyer_email: string;
+      buyer_phone: string;
+      payment_status: string;
+      created_at: string;
+    }>(
+      await db.all(
+        `SELECT reference, buyer_email, buyer_phone, payment_status, created_at
+         FROM orders
+         WHERE event_id = ?
+           AND (
+             payment_status IN ('paid', 'awaiting_verification')
+             OR (payment_status IN ('pending', 'pending_transfer') AND datetime(created_at) >= datetime('now', '-30 minutes'))
+           )`,
+        eventId
+      )
+    );
+
+    const existingDuplicate = activeEventOrders.find((o) => {
+      const emailMatch = String(o.buyer_email || "").trim().toLowerCase() === buyerEmail;
+      const phoneMatch =
+        normalizedPhone.length >= 10 &&
+        normalizePhoneNumber(String(o.buyer_phone || "")) === normalizedPhone;
+      return emailMatch || phoneMatch;
+    });
+
+    if (existingDuplicate) {
+      const isPendingOnly =
+        existingDuplicate.payment_status === "pending_transfer" ||
+        existingDuplicate.payment_status === "pending";
+      const isSameEmail =
+        String(existingDuplicate.buyer_email || "").trim().toLowerCase() === buyerEmail;
+
+      if (isPendingOnly && isSameEmail) {
+        return NextResponse.json(
+          {
+            error: `You already have an active checkout (${existingDuplicate.reference}) for this event. Complete your transfer there instead of creating a duplicate order.`,
+            existingReference: existingDuplicate.reference,
+          },
+          { status: 409 }
+        );
+      }
+
+      return NextResponse.json(
+        {
+          error:
+            "Anti-reselling policy: each email address and phone number is limited to 1 ticket per event.",
+        },
+        { status: 409 }
+      );
+    }
 
     const eventRow = await db.first(
       `SELECT e.id, e.title, e.slug, e.status, u.paystack_subaccount_code
@@ -163,7 +248,7 @@ export async function POST(req: Request) {
       tier.price_ngn,
       serviceFee,
       totalNgn,
-      paystack.mode === "live" ? "paystack_live" : "paystack_sandbox",
+      "paystack_live",
       paystack.accessCode
     );
 

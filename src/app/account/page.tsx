@@ -58,6 +58,11 @@ export default function AccountPage() {
   const [phone, setPhone] = useState("");
   const [orgName, setOrgName] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
 
   const attendeeUser = user?.role === "user" ? user : null;
 
@@ -452,35 +457,130 @@ export default function AccountPage() {
               )}
 
               {tab === "profile" && (
-                <div className="panel" style={{ maxWidth: 560 }}>
-                  <h2 style={{ fontSize: 20, marginBottom: 16 }}>Update Profile Details</h2>
-                  <form onSubmit={handleSaveProfile}>
-                    <div className="form-group">
-                      <label className="form-label">Full Name</label>
-                      <input
-                        className="input"
-                        required
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                      />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">Email Address</label>
-                      <input className="input" disabled value={attendeeUser.email} />
-                    </div>
-                    <div className="form-group">
-                      <label className="form-label">WhatsApp / Phone Number</label>
-                      <input
-                        className="input"
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="+234 809 000 0000"
-                      />
-                    </div>
-                    <button type="submit" disabled={savingProfile} className="btn btn-primary">
-                      {savingProfile ? "Saving..." : "Save Changes"}
-                    </button>
-                  </form>
+                <div className="split-grid">
+                  <div className="panel">
+                    <h2 style={{ fontSize: 20, marginBottom: 16 }}>Update Profile Details</h2>
+                    <form onSubmit={handleSaveProfile}>
+                      <div className="form-group">
+                        <label className="form-label">Full Name</label>
+                        <input
+                          className="input"
+                          required
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Email Address</label>
+                        <input className="input" disabled value={attendeeUser.email} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">WhatsApp / Phone Number</label>
+                        <input
+                          className="input"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="0814 000 0000"
+                        />
+                      </div>
+                      <button type="submit" disabled={savingProfile} className="btn btn-primary">
+                        {savingProfile ? "Saving..." : "Save Changes"}
+                      </button>
+                    </form>
+                  </div>
+
+                  <div className="panel">
+                    <h2 style={{ fontSize: 20, marginBottom: 16 }}>Change Password</h2>
+                    {passwordError && (
+                      <div
+                        style={{
+                          background: "var(--nse-danger-bg)",
+                          color: "var(--nse-danger)",
+                          padding: "10px 12px",
+                          borderRadius: 10,
+                          fontSize: 13,
+                          fontWeight: 600,
+                          marginBottom: 14,
+                        }}
+                      >
+                        {passwordError}
+                      </div>
+                    )}
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        setPasswordError("");
+                        if (newPassword.length < 8) {
+                          setPasswordError("New password must be at least 8 characters.");
+                          return;
+                        }
+                        if (newPassword !== confirmPassword) {
+                          setPasswordError("New password and confirmation do not match.");
+                          return;
+                        }
+                        setSavingPassword(true);
+                        try {
+                          const res = await fetch("/api/auth/password", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ currentPassword, newPassword }),
+                          });
+                          const out = await res.json();
+                          if (!res.ok) {
+                            setPasswordError(out.error || "Could not update password.");
+                            return;
+                          }
+                          setCurrentPassword("");
+                          setNewPassword("");
+                          setConfirmPassword("");
+                          pushToast(out.message || "Password updated.");
+                        } catch {
+                          setPasswordError("Network error while updating password.");
+                        } finally {
+                          setSavingPassword(false);
+                        }
+                      }}
+                    >
+                      <div className="form-group">
+                        <label className="form-label">Current Password</label>
+                        <input
+                          className="input"
+                          type="password"
+                          required
+                          value={currentPassword}
+                          onChange={(e) => setCurrentPassword(e.target.value)}
+                          placeholder="Enter current password"
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">New Password (min 8 characters)</label>
+                        <input
+                          className="input"
+                          type="password"
+                          required
+                          minLength={8}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Enter new strong password"
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Confirm New Password</label>
+                        <input
+                          className="input"
+                          type="password"
+                          required
+                          minLength={8}
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="Repeat new password"
+                        />
+                      </div>
+                      <button type="submit" disabled={savingPassword} className="btn btn-black">
+                        {savingPassword ? "Updating..." : "Update Password"}
+                      </button>
+                    </form>
+                  </div>
                 </div>
               )}
             </>

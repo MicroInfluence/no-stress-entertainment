@@ -121,7 +121,6 @@ export default function AdminPage() {
   const [targetVibe, setTargetVibe] = useState("All Vibes");
   const [bodyHtml, setBodyHtml] = useState("");
   const [sendingCampaign, setSendingCampaign] = useState(false);
-  const [pingingWebhook, setPingingWebhook] = useState(false);
 
   // Admin Event Edit & Change Review Modals
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
@@ -205,22 +204,6 @@ export default function AdminPage() {
     if (res.ok) {
       pushToast(verified ? "Organizer verified!" : "Organizer verification paused.");
       loadAdmin();
-    }
-  }
-
-  async function handleTestWebhookPing() {
-    setPingingWebhook(true);
-    try {
-      const res = await fetch("/api/paystack/test-webhook", { method: "POST" });
-      const out = await res.json();
-      if (res.ok && out.ok) {
-        pushToast(`HMAC-SHA512 Webhook Verified! Sig: ${out.signaturePreview}`);
-        loadAdmin();
-      } else {
-        pushToast("Webhook diagnostic failed.", "error");
-      }
-    } finally {
-      setPingingWebhook(false);
     }
   }
 
@@ -899,14 +882,6 @@ export default function AdminPage() {
                     <div className="panel">
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
                         <h2 style={{ fontSize: 20 }}>Payment Audit Log</h2>
-                        <button
-                          type="button"
-                          disabled={pingingWebhook}
-                          onClick={handleTestWebhookPing}
-                          className="btn btn-outline btn-sm"
-                        >
-                          {pingingWebhook ? "Pinging..." : "Test Signed Webhook"}
-                        </button>
                       </div>
                       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                         {data?.webhooks.map((wh) => (

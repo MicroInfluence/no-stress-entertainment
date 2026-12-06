@@ -1997,10 +1997,9 @@ p {
 .auth-split-visual-bg {
   position: absolute;
   inset: 0;
-  background-image: url("/images/hero-concert.jpg");
-  background-size: cover;
-  background-position: center;
-  opacity: 0.38;
+  background: radial-gradient(circle at 20% 20%, rgba(19, 91, 236, 0.45), transparent 62%),
+    radial-gradient(circle at 85% 80%, rgba(56, 130, 255, 0.28), transparent 58%);
+  opacity: 0.9;
 }
 
 .auth-split-visual-scrim {

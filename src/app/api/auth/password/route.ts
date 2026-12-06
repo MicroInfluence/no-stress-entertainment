@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { getCurrentUser } from "@/lib/auth";
 import { getDb, toPlain } from "@/lib/db";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
@@ -37,6 +38,15 @@ export async function POST(req: Request) {
     }
 
     const db = await getDb();
+    const ip = getClientIp(req);
+    const pwLimit = await checkRateLimit(db, `password:${user.id}:${ip}`, 5, 15 * 60);
+    if (!pwLimit.allowed) {
+      return rateLimitResponse(
+        pwLimit.retryAfterSeconds,
+        "Too many password change attempts. Please wait before trying again."
+      );
+    }
+
     const row = await db.first<{ id: number; email: string; password_hash: string }>(
       "SELECT id, email, password_hash FROM users WHERE id = ?",
       user.id

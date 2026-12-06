@@ -13,8 +13,8 @@ export function getPaystackSecret(): string {
 }
 
 export function verifyPaystackSignature(rawBody: string, signatureHeader: string | null): boolean {
-  if (!signatureHeader) return false;
-  const secret = getPaystackSecret() || "nse_sandbox_webhook_secret";
+  const secret = getPaystackSecret();
+  if (!signatureHeader || !secret) return false;
   const expected = crypto
     .createHmac("sha512", secret)
     .update(rawBody)
@@ -23,13 +23,8 @@ export function verifyPaystackSignature(rawBody: string, signatureHeader: string
   return crypto.timingSafeEqual(Buffer.from(signatureHeader), Buffer.from(expected));
 }
 
-export function signSandboxWebhook(rawBody: string): string {
-  const secret = getPaystackSecret() || "nse_sandbox_webhook_secret";
-  return crypto.createHmac("sha512", secret).update(rawBody).digest("hex");
-}
-
 export interface PaystackInitResult {
-  mode: "live" | "sandbox";
+  mode: "live";
   reference: string;
   accessCode: string;
   authorizationUrl: string;
@@ -43,53 +38,46 @@ export async function initializePaystackTransaction(params: {
   subaccount?: string;
   metadata?: Record<string, unknown>;
 }): Promise<PaystackInitResult> {
-  if (isLivePaystackConfigured()) {
-    const body: Record<string, unknown> = {
-      email: params.email,
-      amount: Math.round(params.amountNgn * 100), // kobo
-      currency: "NGN",
-      reference: params.reference,
-      callback_url: params.callbackUrl,
-      metadata: params.metadata || {},
-    };
-    if (params.subaccount && params.subaccount.startsWith("ACCT_")) {
-      body.subaccount = params.subaccount;
-    }
-
-    const res = await fetch("https://api.paystack.co/transaction/initialize", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${getPaystackSecret()}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    });
-
-    const json = (await res.json()) as {
-      status: boolean;
-      message?: string;
-      data?: { authorization_url: string; access_code: string; reference: string };
-    };
-
-    if (!res.ok || !json.status || !json.data) {
-      throw new Error(json.message || "Paystack initialization failed");
-    }
-
-    return {
-      mode: "live",
-      reference: json.data.reference,
-      accessCode: json.data.access_code,
-      authorizationUrl: json.data.authorization_url,
-    };
+  if (!isLivePaystackConfigured()) {
+    throw new Error("Live Paystack gateway is not configured.");
   }
 
-  // Interactive Paystack Sandbox Mode (works immediately with zero API key setup)
-  const accessCode = `acc_nse_${crypto.randomBytes(6).toString("hex")}`;
-  return {
-    mode: "sandbox",
+  const body: Record<string, unknown> = {
+    email: params.email,
+    amount: Math.round(params.amountNgn * 100), // kobo
+    currency: "NGN",
     reference: params.reference,
-    accessCode,
-    authorizationUrl: `/checkout/verify?reference=${encodeURIComponent(params.reference)}&mode=sandbox`,
+    callback_url: params.callbackUrl,
+    metadata: params.metadata || {},
+  };
+  if (params.subaccount && params.subaccount.startsWith("ACCT_")) {
+    body.subaccount = params.subaccount;
+  }
+
+  const res = await fetch("https://api.paystack.co/transaction/initialize", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${getPaystackSecret()}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  const json = (await res.json()) as {
+    status: boolean;
+    message?: string;
+    data?: { authorization_url: string; access_code: string; reference: string };
+  };
+
+  if (!res.ok || !json.status || !json.data) {
+    throw new Error(json.message || "Paystack initialization failed");
+  }
+
+  return {
+    mode: "live",
+    reference: json.data.reference,
+    accessCode: json.data.access_code,
+    authorizationUrl: json.data.authorization_url,
   };
 }
 
@@ -98,36 +86,31 @@ export async function verifyPaystackTransactionRemote(reference: string): Promis
   channel: string;
   raw: Record<string, unknown>;
 }> {
-  if (isLivePaystackConfigured()) {
-    const res = await fetch(
-      `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
-      {
-        headers: {
-          Authorization: `Bearer ${getPaystackSecret()}`,
-        },
-      }
-    );
-    const json = (await res.json()) as {
-      status: boolean;
-      data?: { status: string; channel?: string };
-    };
-    const ok = Boolean(res.ok && json.status && json.data?.status === "success");
+  if (!isLivePaystackConfigured()) {
     return {
-      verified: ok,
-      channel: json.data?.channel || "paystack_live",
-      raw: json as unknown as Record<string, unknown>,
+      verified: false,
+      channel: "unconfigured",
+      raw: { error: "Live Paystack gateway is not configured." },
     };
   }
 
-  // Sandbox mode verifies locally against pending order
+  const res = await fetch(
+    `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+    {
+      headers: {
+        Authorization: `Bearer ${getPaystackSecret()}`,
+      },
+    }
+  );
+  const json = (await res.json()) as {
+    status: boolean;
+    data?: { status: string; channel?: string };
+  };
+  const ok = Boolean(res.ok && json.status && json.data?.status === "success");
   return {
-    verified: true,
-    channel: "card",
-    raw: {
-      event: "charge.success",
-      mode: "sandbox",
-      data: { reference, status: "success", currency: "NGN" },
-    },
+    verified: ok,
+    channel: json.data?.channel || "paystack_live",
+    raw: json as unknown as Record<string, unknown>,
   };
 }
 

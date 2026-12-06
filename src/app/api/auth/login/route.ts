@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { getDb, toPlain } from "@/lib/db";
 import { setSessionCookie, UserRole } from "@/lib/auth";
 import { buildPortalUrl, resolvePortalFromHost } from "@/lib/subdomains";
+import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
   try {
@@ -18,6 +19,24 @@ export async function POST(req: Request) {
     }
 
     const db = await getDb();
+    const ip = getClientIp(req);
+
+    // Rate limit sign-in attempts per IP and per IP+email (users, organizers, and admins)
+    const ipLimit = await checkRateLimit(db, `login:ip:${ip}`, 10, 15 * 60);
+    if (!ipLimit.allowed) {
+      return rateLimitResponse(
+        ipLimit.retryAfterSeconds,
+        "Too many sign-in attempts from this network. Please wait before trying again."
+      );
+    }
+    const acctLimit = await checkRateLimit(db, `login:acct:${ip}:${email}`, 5, 15 * 60);
+    if (!acctLimit.allowed) {
+      return rateLimitResponse(
+        acctLimit.retryAfterSeconds,
+        "Too many sign-in attempts for this account. Please wait before trying again."
+      );
+    }
+
     const row = await db.first(
       "SELECT * FROM users WHERE LOWER(email) = ?",
       email

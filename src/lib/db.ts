@@ -58,7 +58,7 @@ const SCHEMA_STATEMENTS = [
     address TEXT NOT NULL DEFAULT '',
     event_date TEXT NOT NULL,
     doors_open TEXT NOT NULL DEFAULT '6:00 PM',
-    cover_image TEXT NOT NULL DEFAULT '/images/hero-concert.jpg',
+    cover_image TEXT NOT NULL DEFAULT '',
     featured INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'published',
     highlights_json TEXT NOT NULL DEFAULT '[]',
@@ -188,6 +188,11 @@ const SCHEMA_STATEMENTS = [
     uploaded_by INTEGER,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`,
+  `CREATE TABLE IF NOT EXISTS rate_limits (
+    rate_key TEXT PRIMARY KEY,
+    count INTEGER NOT NULL DEFAULT 1,
+    reset_at INTEGER NOT NULL
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_events_status_featured_date ON events (status, featured DESC, event_date ASC)`,
   `CREATE INDEX IF NOT EXISTS idx_ticket_tiers_event_id ON ticket_tiers (event_id)`,
   `CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders (user_id)`,
@@ -255,6 +260,19 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
             data_base64 TEXT NOT NULL,
             uploaded_by INTEGER,
             created_at TEXT NOT NULL DEFAULT (datetime('now'))
+          )`
+        )
+        .run();
+    }
+    try {
+      await d1.prepare("SELECT rate_key FROM rate_limits LIMIT 1").first();
+    } catch {
+      await d1
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS rate_limits (
+            rate_key TEXT PRIMARY KEY,
+            count INTEGER NOT NULL DEFAULT 1,
+            reset_at INTEGER NOT NULL
           )`
         )
         .run();

@@ -5,6 +5,7 @@ import { useAuth } from "@/components/AuthContext";
 import { CoverImageUpload } from "@/components/CoverImageUpload";
 import { EventEditorModal } from "@/components/EventEditorModal";
 import { QrCameraScanner } from "@/components/QrCameraScanner";
+import { ChangePasswordModal } from "@/components/ChangePasswordModal";
 import { buildPortalUrl, getPortalDisplayDomain } from "@/lib/subdomains";
 import { NIGERIA_CITIES } from "@/lib/site";
 import {
@@ -127,6 +128,7 @@ export default function OrganizerPage() {
   const [payoutAmount, setPayoutAmount] = useState(50000);
   const [savingBank, setSavingBank] = useState(false);
   const [requestingPayout, setRequestingPayout] = useState(false);
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
 
   const canAccess = user?.role === "organizer";
 
@@ -492,13 +494,22 @@ export default function OrganizerPage() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setTab("create")}
-            className="btn btn-primary"
-          >
-            Publish New Event
-          </button>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+            <button
+              type="button"
+              onClick={() => setShowPasswordModal(true)}
+              className="btn btn-outline-light btn-sm"
+            >
+              Change Password
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("create")}
+              className="btn btn-primary"
+            >
+              Publish New Event
+            </button>
+          </div>
         </div>
       </section>
 
@@ -1180,6 +1191,16 @@ export default function OrganizerPage() {
           pushToast(msg);
           loadDashboard();
         }}
+      />
+
+      <ChangePasswordModal
+        open={showPasswordModal}
+        onClose={() => setShowPasswordModal(false)}
+        onSuccess={(msg) => {
+          setShowPasswordModal(false);
+          pushToast(msg);
+        }}
+        title="Change Organizer Password"
       />
     </main>
   );

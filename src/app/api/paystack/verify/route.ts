@@ -7,7 +7,6 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const reference = String(body.reference || "").trim();
-    const selectedChannel = String(body.channel || "card").trim();
 
     if (!reference) {
       return NextResponse.json({ error: "Paystack reference is required." }, { status: 400 });
@@ -21,10 +20,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const channel =
-      remote.raw.mode === "sandbox" ? selectedChannel : remote.channel;
-
-    const fulfilled = await fulfillPaidOrder(reference, channel, remote.raw);
+    const fulfilled = await fulfillPaidOrder(reference, remote.channel, remote.raw);
 
     const db = await getDb();
     const eventRow = await db.first(
