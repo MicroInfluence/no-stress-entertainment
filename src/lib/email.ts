@@ -682,3 +682,55 @@ export async function sendAdminPayoutAlertEmail(params: {
     text,
   });
 }
+
+export async function sendPasswordResetEmail(params: {
+  recipientName: string;
+  recipientEmail: string;
+  portalLabel: string;
+  resetUrl: string;
+  expiresMinutes: number;
+}): Promise<SendEmailResult> {
+  const bodyHtml = `
+    <p style="margin:0 0 14px 0;">
+      Hi <strong>${escapeHtml(params.recipientName)}</strong>,
+    </p>
+    <p style="margin:0 0 16px 0;">
+      We received a request to reset the password for your <strong>${escapeHtml(params.portalLabel)}</strong> account on No Stress Entertainment.
+    </p>
+    <div style="margin:22px 0;">
+      <a href="${escapeHtml(params.resetUrl)}" style="display:inline-block;background-color:#135bec;color:#ffffff;font-weight:700;font-size:14px;text-decoration:none;padding:12px 22px;border-radius:10px;">
+        Reset Your Password
+      </a>
+    </div>
+    <p style="margin:0 0 12px 0;font-size:13px;color:#475569;">
+      This one-time reset link expires in <strong>${params.expiresMinutes} minutes</strong>. If you did not request a password reset, you can safely ignore this email and your current password will stay unchanged.
+    </p>
+    <div style="margin-top:16px;padding:12px 14px;border-radius:10px;background-color:#f8fafc;border:1px solid #dbe4f3;font-size:12px;color:#475569;word-break:break-all;">
+      Or copy and paste this link into your browser:<br />
+      <a href="${escapeHtml(params.resetUrl)}" style="color:#135bec;">${escapeHtml(params.resetUrl)}</a>
+    </div>
+  `;
+
+  const text = [
+    `Hi ${params.recipientName},`,
+    ``,
+    `We received a request to reset the password for your ${params.portalLabel} account on No Stress Entertainment.`,
+    `Reset link (expires in ${params.expiresMinutes} minutes):`,
+    params.resetUrl,
+    ``,
+    `If you did not request this, ignore this email and your password will remain unchanged.`,
+  ].join("\n");
+
+  return sendResendEmail({
+    from: getInfoFrom(),
+    to: params.recipientEmail,
+    replyTo: SUPPORT_EMAIL,
+    subject: `Reset Your Password (${params.portalLabel})`,
+    html: wrapEmailLayout({
+      eyebrow: "Account Security",
+      heading: "Password Reset Request",
+      bodyHtml,
+    }),
+    text,
+  });
+}

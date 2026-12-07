@@ -7,17 +7,19 @@ import { PasswordInput } from "./PasswordInput";
 export function AuthModal() {
   const { authModalOpen, authModalMode, closeAuthModal, refreshUser, pushToast } =
     useAuth();
-  const [mode, setMode] = useState<"login" | "register">(authModalMode);
+  const [mode, setMode] = useState<"login" | "register" | "forgot">(authModalMode);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [infoMessage, setInfoMessage] = useState("");
 
   useEffect(() => {
     setMode(authModalMode);
     setError("");
+    setInfoMessage("");
   }, [authModalMode, authModalOpen]);
 
   if (!authModalOpen) return null;
@@ -26,7 +28,23 @@ export function AuthModal() {
     e.preventDefault();
     setBusy(true);
     setError("");
+    setInfoMessage("");
     try {
+      if (mode === "forgot") {
+        const res = await fetch("/api/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || "Could not send reset link.");
+          return;
+        }
+        setInfoMessage(data.message || "Reset link sent if an account matches that email.");
+        return;
+      }
+
       const endpoint = mode === "login" ? "/api/auth/login" : "/api/auth/register";
       const payload =
         mode === "login"
@@ -157,7 +175,31 @@ export function AuthModal() {
               </div>
             )}
 
+            {infoMessage && (
+              <div
+                style={{
+                  background: "rgba(19, 91, 236, 0.1)",
+                  border: "1px solid rgba(19, 91, 236, 0.28)",
+                  color: "var(--nse-ink)",
+                  padding: "10px 12px",
+                  borderRadius: 10,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  marginBottom: 14,
+                  lineHeight: 1.5,
+                }}
+              >
+                {infoMessage}
+              </div>
+            )}
+
             <form onSubmit={handleSubmit}>
+              {mode === "forgot" && (
+                <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 14, lineHeight: 1.55 }}>
+                  Enter your account email and we will send a one-time password reset link (valid for 20 minutes).
+                </p>
+              )}
+
               {mode === "register" && (
                 <div className="form-group">
                   <label className="form-label">Full Name</label>
@@ -195,24 +237,76 @@ export function AuthModal() {
                 </div>
               )}
 
-              <div className="form-group">
-                <label className="form-label">Password</label>
-                <PasswordInput
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Minimum 6 characters"
-                />
-              </div>
+              {mode !== "forgot" && (
+                <div className="form-group">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>Password</label>
+                    {mode === "login" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode("forgot");
+                          setError("");
+                          setInfoMessage("");
+                        }}
+                        style={{
+                          background: "transparent",
+                          border: "none",
+                          color: "var(--nse-blue)",
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          padding: 0,
+                        }}
+                      >
+                        Forgot password?
+                      </button>
+                    )}
+                  </div>
+                  <div style={{ marginTop: 6 }}>
+                    <PasswordInput
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Minimum 6 characters"
+                    />
+                  </div>
+                </div>
+              )}
 
               <button type="submit" disabled={busy} className="btn btn-primary btn-full btn-lg">
                 {busy
                   ? "Please wait..."
+                  : mode === "forgot"
+                  ? "Send Reset Link"
                   : mode === "login"
                   ? "Sign In"
                   : "Create Account"}
               </button>
+
+              {mode === "forgot" && (
+                <div style={{ marginTop: 12, textAlign: "center" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("login");
+                      setError("");
+                      setInfoMessage("");
+                    }}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "var(--nse-blue)",
+                      fontSize: 13,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Back to Sign In
+                  </button>
+                </div>
+              )}
             </form>
           </div>
         </div>

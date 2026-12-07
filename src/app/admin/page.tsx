@@ -126,6 +126,8 @@ export default function AdminPage() {
   const [adminPassword, setAdminPassword] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
   const [adminError, setAdminError] = useState("");
+  const [adminForgot, setAdminForgot] = useState(false);
+  const [adminInfo, setAdminInfo] = useState("");
 
   const [tab, setTab] = useState<"moderation" | "paystack" | "payouts" | "newsletter" | "inbox">("moderation");
   const [data, setData] = useState<AdminOverviewData | null>(null);
@@ -290,7 +292,23 @@ export default function AdminPage() {
     e.preventDefault();
     setAdminBusy(true);
     setAdminError("");
+    setAdminInfo("");
     try {
+      if (adminForgot) {
+        const res = await fetch("/api/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: adminEmail }),
+        });
+        const out = await res.json();
+        if (!res.ok) {
+          setAdminError(out.error || "Could not send password reset link.");
+          return;
+        }
+        setAdminInfo(out.message || "Reset link sent if an Admin account matches that email.");
+        return;
+      }
+
       const res = await fetch("/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -402,7 +420,30 @@ export default function AdminPage() {
                 </div>
               )}
 
+              {adminInfo && (
+                <div
+                  style={{
+                    background: "rgba(19, 91, 236, 0.1)",
+                    border: "1px solid rgba(19, 91, 236, 0.28)",
+                    color: "var(--nse-ink)",
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    marginBottom: 14,
+                    lineHeight: 1.5,
+                  }}
+                >
+                  {adminInfo}
+                </div>
+              )}
+
               <form onSubmit={handleAdminLogin}>
+                {adminForgot && (
+                  <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 14, lineHeight: 1.55 }}>
+                    Enter your HQ Admin email to receive a one-time password reset link (valid for 20 minutes).
+                  </p>
+                )}
                 <div className="form-group">
                   <label className="form-label">HQ Admin Email</label>
                   <input
@@ -414,18 +455,69 @@ export default function AdminPage() {
                     placeholder="admin@nostressentertainment.com"
                   />
                 </div>
-                <div className="form-group">
-                  <label className="form-label">Password</label>
-                  <PasswordInput
-                    required
-                    value={adminPassword}
-                    onChange={(e) => setAdminPassword(e.target.value)}
-                    placeholder="Enter admin password"
-                  />
-                </div>
+                {!adminForgot && (
+                  <div className="form-group">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <label className="form-label" style={{ marginBottom: 0 }}>Password</label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminForgot(true);
+                          setAdminError("");
+                          setAdminInfo("");
+                        }}
+                        style={{
+                          background: "transparent",
+                          border: "none",
+                          color: "var(--nse-blue)",
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: "pointer",
+                          padding: 0,
+                        }}
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                    <div style={{ marginTop: 6 }}>
+                      <PasswordInput
+                        required
+                        value={adminPassword}
+                        onChange={(e) => setAdminPassword(e.target.value)}
+                        placeholder="Enter admin password"
+                      />
+                    </div>
+                  </div>
+                )}
                 <button type="submit" disabled={adminBusy} className="btn btn-primary btn-full btn-lg">
-                  {adminBusy ? "Verifying Credentials..." : "Sign In to Admin Console"}
+                  {adminBusy
+                    ? "Please wait..."
+                    : adminForgot
+                    ? "Send Admin Reset Link"
+                    : "Sign In to Admin Console"}
                 </button>
+                {adminForgot && (
+                  <div style={{ marginTop: 12, textAlign: "center" }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminForgot(false);
+                        setAdminError("");
+                        setAdminInfo("");
+                      }}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        color: "var(--nse-blue)",
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Back to Admin Sign In
+                    </button>
+                  </div>
+                )}
               </form>
             </div>
           </div>

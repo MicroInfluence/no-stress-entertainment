@@ -86,6 +86,8 @@ export default function OrganizerPage() {
   const [authPassword, setAuthPassword] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [authForgot, setAuthForgot] = useState(false);
+  const [authInfo, setAuthInfo] = useState("");
 
   const [tab, setTab] = useState<"events" | "create" | "checkin" | "payouts">("events");
   const [data, setData] = useState<OrganizerOverview | null>(null);
@@ -296,7 +298,23 @@ export default function OrganizerPage() {
     e.preventDefault();
     setAuthBusy(true);
     setAuthError("");
+    setAuthInfo("");
     try {
+      if (authForgot) {
+        const res = await fetch("/api/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: authEmail }),
+        });
+        const out = await res.json();
+        if (!res.ok) {
+          setAuthError(out.error || "Could not send password reset link.");
+          return;
+        }
+        setAuthInfo(out.message || "Reset link sent if an organizer account matches that email.");
+        return;
+      }
+
       const endpoint = authMode === "login" ? "/api/auth/login" : "/api/auth/register";
       const payload =
         authMode === "login"
@@ -410,8 +428,32 @@ export default function OrganizerPage() {
                 </div>
               )}
 
+              {authInfo && (
+                <div
+                  style={{
+                    background: "rgba(19, 91, 236, 0.1)",
+                    border: "1px solid rgba(19, 91, 236, 0.28)",
+                    color: "var(--nse-ink)",
+                    padding: "10px 12px",
+                    borderRadius: 10,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    marginBottom: 14,
+                    lineHeight: 1.5,
+                  }}
+                >
+                  {authInfo}
+                </div>
+              )}
+
               <form onSubmit={handleOrganizerAuth}>
-                {authMode === "register" && (
+                {authForgot && (
+                  <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 14, lineHeight: 1.55 }}>
+                    Enter your Organizer email to receive a one-time password reset link (valid for 20 minutes).
+                  </p>
+                )}
+
+                {!authForgot && authMode === "register" && (
                   <>
                     <div className="form-group">
                       <label className="form-label">Contact Full Name</label>
@@ -448,7 +490,7 @@ export default function OrganizerPage() {
                   />
                 </div>
 
-                {authMode === "register" && (
+                {!authForgot && authMode === "register" && (
                   <div className="form-group">
                     <label className="form-label">Phone / WhatsApp</label>
                     <input
@@ -460,24 +502,76 @@ export default function OrganizerPage() {
                   </div>
                 )}
 
-                <div className="form-group">
-                  <label className="form-label">Password</label>
-                  <PasswordInput
-                    required
-                    minLength={6}
-                    value={authPassword}
-                    onChange={(e) => setAuthPassword(e.target.value)}
-                    placeholder="Enter password"
-                  />
-                </div>
+                {!authForgot && (
+                  <div className="form-group">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <label className="form-label" style={{ marginBottom: 0 }}>Password</label>
+                      {authMode === "login" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthForgot(true);
+                            setAuthError("");
+                            setAuthInfo("");
+                          }}
+                          style={{
+                            background: "transparent",
+                            border: "none",
+                            color: "var(--nse-blue)",
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: "pointer",
+                            padding: 0,
+                          }}
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                    </div>
+                    <div style={{ marginTop: 6 }}>
+                      <PasswordInput
+                        required
+                        minLength={6}
+                        value={authPassword}
+                        onChange={(e) => setAuthPassword(e.target.value)}
+                        placeholder="Enter password"
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <button type="submit" disabled={authBusy} className="btn btn-primary btn-full btn-lg">
                   {authBusy
-                    ? "Authenticating..."
+                    ? "Please wait..."
+                    : authForgot
+                    ? "Send Organizer Reset Link"
                     : authMode === "login"
                     ? "Sign In to Organizer Portal"
                     : "Create Organizer Account"}
                 </button>
+
+                {authForgot && (
+                  <div style={{ marginTop: 12, textAlign: "center" }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthForgot(false);
+                        setAuthError("");
+                        setAuthInfo("");
+                      }}
+                      style={{
+                        background: "transparent",
+                        border: "none",
+                        color: "var(--nse-blue)",
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: "pointer",
+                      }}
+                    >
+                      Back to Organizer Sign In
+                    </button>
+                  </div>
+                )}
               </form>
             </div>
           </div>

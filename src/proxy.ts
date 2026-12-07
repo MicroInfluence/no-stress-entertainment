@@ -63,6 +63,13 @@ export function proxy(request: NextRequest) {
     if (pathname === "/organizer") {
       return NextResponse.redirect(new URL(`/${search}`, request.url));
     }
+    if (pathname === "/reset-password") {
+      return applySecurityHeaders(
+        NextResponse.next({
+          request: { headers: requestHeaders },
+        })
+      );
+    }
     if (pathname === "/") {
       const rewriteUrl = request.nextUrl.clone();
       rewriteUrl.pathname = "/organizer";
@@ -80,6 +87,13 @@ export function proxy(request: NextRequest) {
   if (portal === "admin") {
     if (pathname === "/admin") {
       return NextResponse.redirect(new URL(`/${search}`, request.url));
+    }
+    if (pathname === "/reset-password") {
+      return applySecurityHeaders(
+        NextResponse.next({
+          request: { headers: requestHeaders },
+        })
+      );
     }
     if (pathname === "/") {
       const rewriteUrl = request.nextUrl.clone();
