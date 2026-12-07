@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { useAuth } from "./AuthContext";
 import { PasswordInput } from "./PasswordInput";
 
@@ -284,6 +285,28 @@ export function AuthModal() {
                   ? "Sign In"
                   : "Create Account"}
               </button>
+
+              {mode === "register" && (
+                <p style={{ marginTop: 10, fontSize: 11, color: "var(--nse-slate)", textAlign: "center", lineHeight: 1.5 }}>
+                  By creating an account, you agree to our{" "}
+                  <Link
+                    href="/legal#terms"
+                    onClick={closeAuthModal}
+                    style={{ color: "var(--nse-blue)", fontWeight: 700 }}
+                  >
+                    Terms
+                  </Link>{" "}
+                  and{" "}
+                  <Link
+                    href="/legal#privacy"
+                    onClick={closeAuthModal}
+                    style={{ color: "var(--nse-blue)", fontWeight: 700 }}
+                  >
+                    Privacy Policy
+                  </Link>
+                  .
+                </p>
+              )}
 
               {mode === "forgot" && (
                 <div style={{ marginTop: 12, textAlign: "center" }}>

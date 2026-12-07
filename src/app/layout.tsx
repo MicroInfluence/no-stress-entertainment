@@ -6,6 +6,7 @@ import { AuthProvider } from "@/components/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { AuthModal } from "@/components/AuthModal";
 import { WhatsAppConcierge } from "@/components/WhatsAppConcierge";
+import { CookieBanner } from "@/components/CookieBanner";
 import { Footer } from "@/components/Footer";
 import { ScrollAnimator } from "@/components/ScrollAnimator";
 import { resolvePortalFromHost } from "@/lib/subdomains";
@@ -199,6 +200,7 @@ export default async function RootLayout({
             <>
               <AuthModal />
               <WhatsAppConcierge />
+              <CookieBanner />
             </>
           )}
         </AuthProvider>

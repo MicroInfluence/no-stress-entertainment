@@ -554,6 +554,30 @@ export default function OrganizerPage() {
                     : "Create Organizer Account"}
                 </button>
 
+                {!authForgot && authMode === "register" && (
+                  <p style={{ marginTop: 10, fontSize: 11, color: "var(--nse-slate)", textAlign: "center", lineHeight: 1.5 }}>
+                    By creating an organizer account, you agree to our{" "}
+                    <a
+                      href={buildPortalUrl("public", host, "/legal#organizers")}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ color: "var(--nse-blue)", fontWeight: 700 }}
+                    >
+                      Organizer Terms
+                    </a>{" "}
+                    and{" "}
+                    <a
+                      href={buildPortalUrl("public", host, "/legal#privacy")}
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{ color: "var(--nse-blue)", fontWeight: 700 }}
+                    >
+                      Privacy Policy
+                    </a>
+                    .
+                  </p>
+                )}
+
                 {authForgot && (
                   <div style={{ marginTop: 12, textAlign: "center" }}>
                     <button

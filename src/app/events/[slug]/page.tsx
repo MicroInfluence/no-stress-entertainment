@@ -545,9 +545,21 @@ export default function EventDetailPage({
                   textAlign: "center",
                   fontSize: 12,
                   color: "var(--nse-slate)",
+                  lineHeight: 1.5,
                 }}
               >
                 {total === 0 ? "Free Registration · Instant QR Ticket" : "Bank Transfer Checkout · Verified QR Ticket"}
+                <div style={{ marginTop: 4, fontSize: 11 }}>
+                  By booking, you agree to our{" "}
+                  <Link href="/legal#terms" style={{ color: "var(--nse-blue)", fontWeight: 700 }}>
+                    Terms
+                  </Link>{" "}
+                  and{" "}
+                  <Link href="/legal#privacy" style={{ color: "var(--nse-blue)", fontWeight: 700 }}>
+                    Privacy Policy
+                  </Link>
+                  .
+                </div>
               </div>
             </form>
           </aside>
