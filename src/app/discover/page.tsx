@@ -70,20 +70,20 @@ function DiscoverContent() {
 
   const sortedEvents = useMemo(() => {
     const list = [...events];
+    const dateVal = (iso: string) => {
+      const ms = new Date(iso).getTime();
+      return Number.isNaN(ms) ? Number.MAX_SAFE_INTEGER : ms;
+    };
     if (sortBy === "price_asc") {
       list.sort((a, b) => a.min_price_ngn - b.min_price_ngn);
     } else if (sortBy === "price_desc") {
       list.sort((a, b) => b.min_price_ngn - a.min_price_ngn);
     } else if (sortBy === "featured") {
       list.sort(
-        (a, b) =>
-          b.featured - a.featured ||
-          new Date(a.event_date).getTime() - new Date(b.event_date).getTime()
+        (a, b) => b.featured - a.featured || dateVal(a.event_date) - dateVal(b.event_date)
       );
     } else {
-      list.sort(
-        (a, b) => new Date(a.event_date).getTime() - new Date(b.event_date).getTime()
-      );
+      list.sort((a, b) => dateVal(a.event_date) - dateVal(b.event_date));
     }
     return list;
   }, [events, sortBy]);

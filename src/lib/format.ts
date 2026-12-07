@@ -9,7 +9,16 @@ export function calculateServiceFee(subtotalNgn: number): number {
   return Math.min(Math.round(subtotalNgn * 0.05), 5000);
 }
 
+export const COMING_SOON_DATE = "COMING_SOON";
+
+export function isComingSoonDate(raw?: string | null): boolean {
+  const s = String(raw || "").trim();
+  if (!s) return false;
+  return s.toUpperCase() === COMING_SOON_DATE || /^coming\s*soon/i.test(s);
+}
+
 export function formatEventDate(isoDate: string): string {
+  if (isComingSoonDate(isoDate)) return "Coming Soon";
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return isoDate;
   return new Intl.DateTimeFormat("en-NG", {
@@ -21,6 +30,7 @@ export function formatEventDate(isoDate: string): string {
 }
 
 export function formatEventTime(isoDate: string): string {
+  if (isComingSoonDate(isoDate)) return "Coming Soon";
   const date = new Date(isoDate);
   if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat("en-NG", {
@@ -31,8 +41,9 @@ export function formatEventTime(isoDate: string): string {
 }
 
 export function formatEventMonthDay(isoDate: string): { month: string; day: string } {
+  if (isComingSoonDate(isoDate)) return { month: "COMING", day: "SOON" };
   const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) return { month: "SOON", day: "--" };
+  if (Number.isNaN(date.getTime())) return { month: "COMING", day: "SOON" };
   const month = new Intl.DateTimeFormat("en-NG", { month: "short" })
     .format(date)
     .toUpperCase();

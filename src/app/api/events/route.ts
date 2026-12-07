@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, toPlainArray } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { slugify } from "@/lib/format";
+import { COMING_SOON_DATE, isComingSoonDate, slugify } from "@/lib/format";
 import { sendAdminEventReviewAlertEmail } from "@/lib/email";
 import { cleanSafeMediaUrl, cleanText } from "@/lib/sanitize";
 
@@ -104,15 +104,19 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
+    const isComingSoon =
+      Boolean(body.coming_soon) || isComingSoonDate(String(body.event_date || ""));
     const title = cleanText(body.title, 140);
     const tagline = cleanText(body.tagline, 220);
     const description = cleanText(body.description, 5000, { multiline: true });
     const vibe = cleanText(body.vibe || "Parties", 40);
     const city = cleanText(body.city || "Lagos", 60);
-    const venue = cleanText(body.venue, 140);
-    const address = cleanText(body.address, 240);
-    const eventDate = cleanText(body.event_date, 64);
-    const doorsOpen = cleanText(body.doors_open || "8:00 PM", 80);
+    const venue = isComingSoon ? "Coming Soon" : cleanText(body.venue, 140);
+    const address = isComingSoon ? "Coming Soon" : cleanText(body.address, 240);
+    const eventDateRaw = isComingSoon ? COMING_SOON_DATE : cleanText(body.event_date, 64);
+    const doorsOpen = isComingSoon
+      ? "Coming Soon"
+      : cleanText(body.doors_open || "8:00 PM", 80);
     const coverImage = cleanSafeMediaUrl(body.cover_image);
     const highlights = Array.isArray(body.highlights)
       ? body.highlights
@@ -122,11 +126,23 @@ export async function POST(req: Request) {
       : [];
     const tiers = Array.isArray(body.tiers) ? body.tiers.slice(0, 10) : [];
 
-    if (!title || !venue || !eventDate || !description || !coverImage || tiers.length === 0) {
+    if (!title || !venue || !eventDateRaw || !description || !coverImage || tiers.length === 0) {
       return NextResponse.json(
         { error: "Title, venue, date, description, valid cover photo, and at least one ticket tier are required." },
         { status: 400 }
       );
+    }
+
+    let normalizedEventDate = COMING_SOON_DATE;
+    if (!isComingSoon) {
+      const parsed = new Date(eventDateRaw);
+      if (Number.isNaN(parsed.getTime())) {
+        return NextResponse.json(
+          { error: "Please provide a valid event date or toggle Coming Soon." },
+          { status: 400 }
+        );
+      }
+      normalizedEventDate = parsed.toISOString();
     }
 
     const db = await getDb();
@@ -151,7 +167,7 @@ export async function POST(req: Request) {
       city,
       venue,
       address || `${venue}, ${city}`,
-      new Date(eventDate).toISOString(),
+      normalizedEventDate,
       doorsOpen,
       coverImage,
       initialStatus,

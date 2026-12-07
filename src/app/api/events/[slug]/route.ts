@@ -3,6 +3,7 @@ import { DbClient, getDb, toPlain, toPlainArray } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { sendAdminEventReviewAlertEmail } from "@/lib/email";
 import { cleanSafeMediaUrl, cleanText } from "@/lib/sanitize";
+import { COMING_SOON_DATE, isComingSoonDate } from "@/lib/format";
 
 export interface EditableTierInput {
   id?: number;
@@ -66,6 +67,7 @@ function sanitizeTierInputs(rawTiers: unknown): EditableTierInput[] | undefined 
 function normalizeEventDate(rawDate: unknown, fallbackIso: string): string {
   const str = String(rawDate || "").trim();
   if (!str) return fallbackIso;
+  if (isComingSoonDate(str)) return COMING_SOON_DATE;
   const parsed = new Date(str);
   if (Number.isNaN(parsed.getTime())) return fallbackIso;
   return parsed.toISOString();
@@ -337,17 +339,35 @@ export async function PATCH(
         body.highlights !== undefined ||
         body.tiers !== undefined;
 
-      if (hasDetailFields) {
+      if (hasDetailFields || body.coming_soon !== undefined) {
+        const isComingSoon =
+          Boolean(body.coming_soon) || isComingSoonDate(String(body.event_date || ""));
         await applyEventChanges(db, eventId, existing, {
           title: body.title !== undefined ? String(body.title) : undefined,
           tagline: body.tagline !== undefined ? String(body.tagline) : undefined,
           description: body.description !== undefined ? String(body.description) : undefined,
           vibe: body.vibe !== undefined ? String(body.vibe) : undefined,
           city: body.city !== undefined ? String(body.city) : undefined,
-          venue: body.venue !== undefined ? String(body.venue) : undefined,
-          address: body.address !== undefined ? String(body.address) : undefined,
-          event_date: body.event_date !== undefined ? String(body.event_date) : undefined,
-          doors_open: body.doors_open !== undefined ? String(body.doors_open) : undefined,
+          venue: isComingSoon
+            ? "Coming Soon"
+            : body.venue !== undefined
+            ? String(body.venue)
+            : undefined,
+          address: isComingSoon
+            ? "Coming Soon"
+            : body.address !== undefined
+            ? String(body.address)
+            : undefined,
+          event_date: isComingSoon
+            ? COMING_SOON_DATE
+            : body.event_date !== undefined
+            ? String(body.event_date)
+            : undefined,
+          doors_open: isComingSoon
+            ? "Coming Soon"
+            : body.doors_open !== undefined
+            ? String(body.doors_open)
+            : undefined,
           cover_image: body.cover_image !== undefined ? String(body.cover_image) : undefined,
           highlights: body.highlights !== undefined ? parseArr(body.highlights) : undefined,
           tiers: sanitizeTierInputs(body.tiers),
@@ -368,6 +388,8 @@ export async function PATCH(
     }
 
     // ==================== ORGANIZER STAGED EDIT (REQUIRES ADMIN REVIEW) ====================
+    const isComingSoonEdit =
+      Boolean(body.coming_soon) || isComingSoonDate(String(body.event_date || ""));
     const safeCover =
       body.cover_image !== undefined
         ? cleanSafeMediaUrl(body.cover_image) || String(existing.cover_image ?? "")
@@ -381,10 +403,16 @@ export async function PATCH(
       }),
       vibe: cleanText(body.vibe ?? existing.vibe ?? "Live Music", 40),
       city: cleanText(body.city ?? existing.city ?? "Lagos", 60),
-      venue: cleanText(body.venue ?? existing.venue ?? "", 140),
-      address: cleanText(body.address ?? existing.address ?? "", 240),
-      event_date: normalizeEventDate(body.event_date, String(existing.event_date)),
-      doors_open: cleanText(body.doors_open ?? existing.doors_open ?? "6:00 PM", 80),
+      venue: isComingSoonEdit ? "Coming Soon" : cleanText(body.venue ?? existing.venue ?? "", 140),
+      address: isComingSoonEdit
+        ? "Coming Soon"
+        : cleanText(body.address ?? existing.address ?? "", 240),
+      event_date: isComingSoonEdit
+        ? COMING_SOON_DATE
+        : normalizeEventDate(body.event_date, String(existing.event_date)),
+      doors_open: isComingSoonEdit
+        ? "Coming Soon"
+        : cleanText(body.doors_open ?? existing.doors_open ?? "6:00 PM", 80),
       cover_image: safeCover,
       highlights:
         body.highlights !== undefined

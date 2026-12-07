@@ -7,6 +7,7 @@ import {
   formatEventDate,
   formatEventTime,
   formatNaira,
+  isComingSoonDate,
 } from "@/lib/format";
 import { useAuth } from "@/components/AuthContext";
 import { EventCard, EventCardItem } from "@/components/EventCard";
@@ -235,7 +236,9 @@ export default function EventDetailPage({
                   {event.tagline}
                 </p>
                 <div style={{ marginTop: 18, fontSize: 13, color: "#dce6f7", fontWeight: 600 }}>
-                  {event.venue} · {event.address || `${event.venue}, ${event.city}`}
+                  {/^coming\s*soon/i.test(event.venue || "")
+                    ? "Venue: Coming Soon"
+                    : `${event.venue} · ${event.address || `${event.venue}, ${event.city}`}`}
                 </div>
               </div>
 
@@ -247,7 +250,9 @@ export default function EventDetailPage({
                   {formatEventDate(event.event_date)}
                 </div>
                 <div style={{ fontSize: 13, color: "var(--nse-slate)", marginTop: 2 }}>
-                  Starts {formatEventTime(event.event_date)} · Doors {event.doors_open}
+                  {isComingSoonDate(event.event_date)
+                    ? "Time: Coming Soon"
+                    : `Starts ${formatEventTime(event.event_date)} · Doors ${event.doors_open}`}
                 </div>
 
                 <div

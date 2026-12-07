@@ -100,6 +100,7 @@ export default function OrganizerPage() {
   const [description, setDescription] = useState("");
   const [vibe, setVibe] = useState<string>("Parties");
   const [city, setCity] = useState("Lagos");
+  const [comingSoon, setComingSoon] = useState(false);
   const [venue, setVenue] = useState("");
   const [address, setAddress] = useState("");
   const [eventDate, setEventDate] = useState(() => {
@@ -173,10 +174,11 @@ export default function OrganizerPage() {
           description,
           vibe,
           city,
-          venue,
-          address,
-          event_date: eventDate,
-          doors_open: doorsOpen,
+          coming_soon: comingSoon,
+          venue: comingSoon ? "Coming Soon" : venue,
+          address: comingSoon ? "Coming Soon" : address,
+          event_date: comingSoon ? "COMING_SOON" : eventDate,
+          doors_open: comingSoon ? "Coming Soon" : doorsOpen,
           cover_image: coverImage,
           highlights: highlightsText.split(",").map((s) => s.trim()).filter(Boolean),
           tiers: tiers.map((t) => ({
@@ -201,7 +203,9 @@ export default function OrganizerPage() {
       setTitle("");
       setTagline("");
       setDescription("");
+      setComingSoon(false);
       setVenue("");
+      setAddress("");
       await loadDashboard();
       setTab("events");
     } finally {
@@ -877,13 +881,50 @@ export default function OrganizerPage() {
                       </div>
                     </div>
 
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 12,
+                        flexWrap: "wrap",
+                        padding: "12px 14px",
+                        borderRadius: 12,
+                        background: comingSoon
+                          ? "rgba(19, 91, 236, 0.1)"
+                          : "var(--nse-alabaster)",
+                        border: comingSoon
+                          ? "1px solid rgba(19, 91, 236, 0.35)"
+                          : "1px solid var(--nse-border-light)",
+                        marginBottom: 16,
+                      }}
+                    >
+                      <div style={{ fontSize: 13 }}>
+                        <strong style={{ color: "var(--nse-ink)" }}>Coming Soon Mode</strong>
+                        <div style={{ fontSize: 12, color: "var(--nse-slate)", marginTop: 2 }}>
+                          {comingSoon
+                            ? "Active: Date, time, and venue will all display as Coming Soon."
+                            : "Toggle on if date, time, and venue are not finalized yet."}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        className={comingSoon ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm"}
+                        aria-pressed={comingSoon}
+                        onClick={() => setComingSoon((prev) => !prev)}
+                      >
+                        {comingSoon ? "Coming Soon: ON" : "Set to Coming Soon"}
+                      </button>
+                    </div>
+
                     <div className="form-row-2">
                       <div className="form-group">
                         <label className="form-label">Venue Name</label>
                         <input
                           className="input"
-                          required
-                          value={venue}
+                          required={!comingSoon}
+                          disabled={comingSoon}
+                          value={comingSoon ? "Coming Soon" : venue}
                           onChange={(e) => setVenue(e.target.value)}
                           placeholder="e.g. Main Arena or Event Center"
                         />
@@ -892,7 +933,8 @@ export default function OrganizerPage() {
                         <label className="form-label">Street Address</label>
                         <input
                           className="input"
-                          value={address}
+                          disabled={comingSoon}
+                          value={comingSoon ? "Coming Soon" : address}
                           onChange={(e) => setAddress(e.target.value)}
                           placeholder="Street address, area, state"
                         />
@@ -902,19 +944,24 @@ export default function OrganizerPage() {
                     <div className="form-row-2">
                       <div className="form-group">
                         <label className="form-label">Event Date &amp; Start Time</label>
-                        <input
-                          className="input"
-                          type="datetime-local"
-                          required
-                          value={eventDate}
-                          onChange={(e) => setEventDate(e.target.value)}
-                        />
+                        {comingSoon ? (
+                          <input className="input" disabled value="Coming Soon" readOnly />
+                        ) : (
+                          <input
+                            className="input"
+                            type="datetime-local"
+                            required
+                            value={eventDate}
+                            onChange={(e) => setEventDate(e.target.value)}
+                          />
+                        )}
                       </div>
                       <div className="form-group">
                         <label className="form-label">Doors Open</label>
                         <input
                           className="input"
-                          value={doorsOpen}
+                          disabled={comingSoon}
+                          value={comingSoon ? "Coming Soon" : doorsOpen}
                           onChange={(e) => setDoorsOpen(e.target.value)}
                           placeholder="6:30 PM"
                         />

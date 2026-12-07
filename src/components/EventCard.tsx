@@ -79,7 +79,9 @@ export function EventCard({
               <h3 className="event-title">{event.title}</h3>
             </Link>
             <div className="event-venue">
-              {event.venue}, {event.city}
+              {/^coming\s*soon/i.test(event.venue || "")
+                ? "Coming Soon"
+                : `${event.venue}, ${event.city}`}
             </div>
             <div className="event-meta-line">
               {event.vibe} · {formatEventTime(event.event_date)}

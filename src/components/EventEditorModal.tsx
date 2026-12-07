@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { EVENT_VIBES } from "@/lib/format";
+import { COMING_SOON_DATE, EVENT_VIBES, isComingSoonDate } from "@/lib/format";
 import { NIGERIA_CITIES } from "@/lib/site";
 import { CoverImageUpload } from "./CoverImageUpload";
 
@@ -50,6 +50,7 @@ export function EventEditorModal({
   const [description, setDescription] = useState("");
   const [vibe, setVibe] = useState<string>(EVENT_VIBES[0]);
   const [city, setCity] = useState<string>("Lagos");
+  const [comingSoon, setComingSoon] = useState(false);
   const [venue, setVenue] = useState("");
   const [address, setAddress] = useState("");
   const [eventDate, setEventDate] = useState("");
@@ -87,10 +88,19 @@ export function EventEditorModal({
         setDescription(String(source.description ?? ev.description ?? ""));
         setVibe(String(source.vibe || ev.vibe || EVENT_VIBES[0]));
         setCity(String(source.city || ev.city || "Lagos"));
-        setVenue(String(source.venue || ev.venue || ""));
-        setAddress(String(source.address ?? ev.address ?? ""));
-        setEventDate(toDatetimeLocalValue(String(source.event_date || ev.event_date || "")));
-        setDoorsOpen(String(source.doors_open || ev.doors_open || "6:00 PM"));
+        const rawDateStr = String(source.event_date || ev.event_date || "");
+        const rawVenueStr = String(source.venue || ev.venue || "");
+        const detectedComingSoon =
+          isComingSoonDate(rawDateStr) || /^coming\s*soon/i.test(rawVenueStr);
+        setComingSoon(detectedComingSoon);
+        setVenue(detectedComingSoon ? "" : rawVenueStr);
+        setAddress(
+          detectedComingSoon ? "" : String(source.address ?? ev.address ?? "")
+        );
+        setEventDate(detectedComingSoon ? "" : toDatetimeLocalValue(rawDateStr));
+        setDoorsOpen(
+          detectedComingSoon ? "6:00 PM" : String(source.doors_open || ev.doors_open || "6:00 PM")
+        );
         setCoverImage(String(source.cover_image || ev.cover_image || ""));
 
         const hl = Array.isArray(source.highlights)
@@ -183,10 +193,15 @@ export function EventEditorModal({
         description: description.trim(),
         vibe,
         city,
-        venue: venue.trim(),
-        address: address.trim(),
-        event_date: eventDate ? new Date(eventDate).toISOString() : undefined,
-        doors_open: doorsOpen.trim(),
+        coming_soon: comingSoon,
+        venue: comingSoon ? "Coming Soon" : venue.trim(),
+        address: comingSoon ? "Coming Soon" : address.trim(),
+        event_date: comingSoon
+          ? COMING_SOON_DATE
+          : eventDate
+          ? new Date(eventDate).toISOString()
+          : undefined,
+        doors_open: comingSoon ? "Coming Soon" : doorsOpen.trim(),
         cover_image: coverImage.trim(),
         highlights: highlightsText
           .split(/\r?\n/)
@@ -363,13 +378,50 @@ export function EventEditorModal({
                 </div>
               </div>
 
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                  flexWrap: "wrap",
+                  padding: "12px 14px",
+                  borderRadius: 12,
+                  background: comingSoon
+                    ? "rgba(19, 91, 236, 0.1)"
+                    : "var(--nse-alabaster)",
+                  border: comingSoon
+                    ? "1px solid rgba(19, 91, 236, 0.35)"
+                    : "1px solid var(--nse-border-light)",
+                  marginBottom: 16,
+                }}
+              >
+                <div style={{ fontSize: 13 }}>
+                  <strong style={{ color: "var(--nse-ink)" }}>Coming Soon Mode</strong>
+                  <div style={{ fontSize: 12, color: "var(--nse-slate)", marginTop: 2 }}>
+                    {comingSoon
+                      ? "Active: Date, time, and venue all display as Coming Soon."
+                      : "Toggle on to show Coming Soon for date, time, and venue."}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={comingSoon ? "btn btn-primary btn-sm" : "btn btn-outline btn-sm"}
+                  aria-pressed={comingSoon}
+                  onClick={() => setComingSoon((prev) => !prev)}
+                >
+                  {comingSoon ? "Coming Soon: ON" : "Set to Coming Soon"}
+                </button>
+              </div>
+
               <div className="form-row-2">
                 <div className="form-group">
                   <label className="form-label">Venue Name</label>
                   <input
                     className="input"
-                    required
-                    value={venue}
+                    required={!comingSoon}
+                    disabled={comingSoon}
+                    value={comingSoon ? "Coming Soon" : venue}
                     onChange={(e) => setVenue(e.target.value)}
                   />
                 </div>
@@ -377,7 +429,8 @@ export function EventEditorModal({
                   <label className="form-label">Address / Inquiry Line</label>
                   <input
                     className="input"
-                    value={address}
+                    disabled={comingSoon}
+                    value={comingSoon ? "Coming Soon" : address}
                     onChange={(e) => setAddress(e.target.value)}
                   />
                 </div>
@@ -386,19 +439,24 @@ export function EventEditorModal({
               <div className="form-row-2">
                 <div className="form-group">
                   <label className="form-label">Event Date &amp; Start Time</label>
-                  <input
-                    className="input"
-                    type="datetime-local"
-                    required
-                    value={eventDate}
-                    onChange={(e) => setEventDate(e.target.value)}
-                  />
+                  {comingSoon ? (
+                    <input className="input" disabled value="Coming Soon" readOnly />
+                  ) : (
+                    <input
+                      className="input"
+                      type="datetime-local"
+                      required
+                      value={eventDate}
+                      onChange={(e) => setEventDate(e.target.value)}
+                    />
+                  )}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Doors Open</label>
                   <input
                     className="input"
-                    value={doorsOpen}
+                    disabled={comingSoon}
+                    value={comingSoon ? "Coming Soon" : doorsOpen}
                     onChange={(e) => setDoorsOpen(e.target.value)}
                     placeholder="e.g. 6:00 PM"
                   />
