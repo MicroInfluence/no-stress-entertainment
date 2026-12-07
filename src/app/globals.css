@@ -49,6 +49,8 @@
 html {
   scroll-behavior: smooth;
   font-family: var(--font-sans);
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
@@ -68,6 +70,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
+  max-width: 100%;
 }
 
 /* ---------- Ambient Scroll-Reactive Gradient Canvas ---------- */
@@ -130,12 +133,17 @@ body {
   position: relative;
   z-index: 1;
   min-height: 100vh;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
 }
 
 .app-shell > main {
   flex: 1;
+  min-width: 0;
+  width: 100%;
 }
 
 /* ---------- Scroll Reveal Animations (Progressive & Fail-Safe) ---------- */
@@ -352,6 +360,22 @@ p {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.portal-mobile-badge {
+  display: none;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(19, 91, 236, 0.24);
+  border: 1px solid rgba(77, 142, 255, 0.35);
+  color: #bcd6ff;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
   flex-shrink: 0;
 }
 
@@ -456,6 +480,7 @@ p {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .user-pill {
@@ -1228,7 +1253,7 @@ p {
 /* ---------- Panels & Grids ---------- */
 .split-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 26px;
 }
 
@@ -1238,6 +1263,8 @@ p {
   border-radius: var(--radius-xl);
   padding: 28px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .panel-dark {
@@ -1917,11 +1944,14 @@ p {
 
 .table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .data-table {
   width: 100%;
+  min-width: 560px;
   border-collapse: collapse;
   font-size: 13px;
 }
@@ -2235,14 +2265,14 @@ p {
   .detail-hero-card-inner,
   .detail-layout,
   .split-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .detail-hero-poster {
     max-width: 300px;
     margin: 0 auto;
   }
   .hero-float-dock {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .events-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2254,7 +2284,7 @@ p {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .footer-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .checkout-card {
     position: static;
@@ -2271,10 +2301,17 @@ p {
   }
   .brand-logo-img {
     height: 28px;
-    max-width: 146px;
+    max-width: 138px;
   }
   .brand-portal-divider {
     display: none;
+  }
+  .brand-lockup .desktop-only {
+    display: none;
+  }
+  .portal-mobile-badge {
+    display: inline-flex;
+    align-items: center;
   }
   .brand-text-main {
     font-size: 14px;
@@ -2285,6 +2322,22 @@ p {
   .nav-links,
   .nav-actions .desktop-only {
     display: none;
+  }
+  .btn {
+    white-space: normal;
+    text-align: center;
+  }
+  .search-box {
+    min-width: 0;
+    width: 100%;
+  }
+  .panel,
+  .kpi-card,
+  .checkout-card,
+  .detail-quick-card,
+  .flagship-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .mobile-menu-btn {
     display: inline-flex;
@@ -2319,7 +2372,7 @@ p {
     margin-top: -28px;
   }
   .hero-float-dock {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding: 16px;
     gap: 12px;
   }
@@ -2341,7 +2394,7 @@ p {
     padding: 18px 16px;
   }
   .auth-split {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     min-height: auto;
   }
   .auth-split-visual {
@@ -2353,6 +2406,7 @@ p {
   .tabs-strip {
     flex-wrap: nowrap;
     overflow-x: auto;
+    max-width: 100%;
     -webkit-overflow-scrolling: touch;
     padding-bottom: 10px;
   }
@@ -2365,10 +2419,10 @@ p {
   .steps-grid,
   .form-row-2,
   .footer-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .nse-ticket {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .nse-ticket-main {
     border-radius: 16px 16px 8px 8px;
@@ -2414,7 +2468,7 @@ p {
     transform: none;
   }
   .kpi-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .concierge-fab {
     right: 14px;

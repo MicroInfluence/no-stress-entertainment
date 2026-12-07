@@ -95,7 +95,7 @@ export default function AboutPage() {
       {/* Firm Pillars / Metrics */}
       <section className="section">
         <div className="container">
-          <div className="kpi-grid" data-reveal="" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
+          <div className="kpi-grid" data-reveal="" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(240px, 100%), 1fr))" }}>
             <div className="kpi-card dark">
               <div className="kpi-label">Region</div>
               <div className="kpi-value">Nigeria</div>

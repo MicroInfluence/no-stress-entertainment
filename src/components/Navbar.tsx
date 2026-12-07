@@ -19,6 +19,7 @@ export function Navbar() {
       portal === "organizer"
         ? `Organizer Portal · ${getPortalDisplayDomain("organizer", host)}`
         : `Admin Command Center · ${getPortalDisplayDomain("admin", host)}`;
+    const portalShortLabel = portal === "organizer" ? "Organizer" : "Admin HQ";
 
     const matchesPortalRole =
       (portal === "organizer" && user?.role === "organizer") ||
@@ -34,11 +35,14 @@ export function Navbar() {
               className="brand-logo-img"
             />
             <span className="brand-portal-divider" aria-hidden="true" />
-            <span className="brand-text-sub" style={{ marginTop: 0 }}>{portalSubtitle}</span>
+            <span className="brand-text-sub desktop-only" style={{ marginTop: 0 }}>
+              {portalSubtitle}
+            </span>
+            <span className="portal-mobile-badge">{portalShortLabel}</span>
           </Link>
 
           <div className="nav-actions">
-            <a href={publicSiteUrl} className="btn btn-outline-dark btn-sm">
+            <a href={publicSiteUrl} className="btn btn-outline-dark btn-sm desktop-only">
               Public Storefront
             </a>
 
@@ -63,12 +67,75 @@ export function Navbar() {
                 <button
                   type="button"
                   onClick={logout}
-                  className="btn btn-outline-dark btn-sm"
+                  className="btn btn-outline-dark btn-sm desktop-only"
                   id="nav-logout-btn"
                 >
                   Sign Out
                 </button>
               </>
+            )}
+
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              aria-label="Toggle Portal Menu"
+              onClick={() => setMobileOpen((prev) => !prev)}
+            >
+              {mobileOpen ? "Close" : "Menu"}
+            </button>
+          </div>
+        </div>
+
+        <div className={`mobile-drawer ${mobileOpen ? "open" : ""}`}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div
+              style={{
+                fontSize: 12,
+                color: "var(--nse-muted-dark)",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {portalSubtitle}
+            </div>
+
+            {matchesPortalRole && user && (
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 10,
+                  padding: "8px 12px",
+                  borderRadius: 10,
+                  background: "rgba(255, 255, 255, 0.06)",
+                  border: "1px solid var(--nse-border-dark)",
+                  fontSize: 13,
+                  color: "#fff",
+                }}
+              >
+                <span className="user-avatar">{user.name.charAt(0).toUpperCase()}</span>
+                <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{user.name}</span>
+              </div>
+            )}
+
+            <a
+              href={publicSiteUrl}
+              className="btn btn-outline-dark btn-full"
+              onClick={() => setMobileOpen(false)}
+            >
+              Public Storefront
+            </a>
+
+            {matchesPortalRole && user && (
+              <button
+                type="button"
+                onClick={() => {
+                  logout();
+                  setMobileOpen(false);
+                }}
+                className="btn btn-outline-dark btn-full"
+              >
+                Sign Out
+              </button>
             )}
           </div>
         </div>

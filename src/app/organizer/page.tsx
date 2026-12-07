@@ -1069,7 +1069,7 @@ export default function OrganizerPage() {
                                 }}
                               />
                             </div>
-                            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr auto", gap: 8, alignItems: "end", marginBottom: 8 }}>
+                            <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr) auto", gap: 8, alignItems: "end", marginBottom: 8 }}>
                               <div>
                                 <label className="form-label">Price (₦)</label>
                                 <input

@@ -376,10 +376,10 @@ export default function AccountPage() {
                         <strong style={{ color: "var(--nse-ink)" }}>Bought earlier as a guest?</strong>{" "}
                         Enter your Order Reference (from your confirmation email) to link it here.
                       </div>
-                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", width: "100%", maxWidth: 360 }}>
                         <input
                           className="input mono"
-                          style={{ width: 220 }}
+                          style={{ flex: "1 1 180px", minWidth: 0 }}
                           value={claimRef}
                           onChange={(e) => setClaimRef(e.target.value)}
                           placeholder="NSE-BT-..."
