@@ -738,21 +738,15 @@ p {
 
 .flagship-media {
   position: relative;
-  height: 320px;
+  width: 100%;
+  height: auto;
   overflow: hidden;
   background: #070a12;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
 }
 
 .flagship-media-bg {
-  position: absolute;
-  inset: -18px;
-  background-size: cover;
-  background-position: center;
-  filter: blur(20px) brightness(0.42);
-  transform: scale(1.1);
+  display: none;
 }
 
 .flagship-media img,
@@ -760,8 +754,8 @@ p {
   position: relative;
   z-index: 1;
   width: 100%;
-  height: 100%;
-  object-fit: contain;
+  height: auto;
+  object-fit: cover;
   object-position: center;
   display: block;
 }
@@ -940,24 +934,15 @@ p {
 
 .event-thumb {
   position: relative;
-  aspect-ratio: 4 / 4.6;
-  min-height: 290px;
-  max-height: 390px;
+  display: block;
   width: 100%;
+  height: auto;
   overflow: hidden;
   background: var(--nse-black);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .event-thumb-bg {
-  position: absolute;
-  inset: -18px;
-  background-size: cover;
-  background-position: center;
-  filter: blur(20px) brightness(0.42);
-  transform: scale(1.12);
+  display: none;
 }
 
 .event-thumb img,
@@ -965,8 +950,8 @@ p {
   position: relative;
   z-index: 1;
   width: 100%;
-  height: 100%;
-  object-fit: contain;
+  height: auto;
+  object-fit: cover;
   object-position: center;
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
   display: block;
@@ -1412,7 +1397,7 @@ p {
 
 .detail-hero-poster {
   width: 100%;
-  aspect-ratio: 4 / 5;
+  height: auto;
   border-radius: 18px;
   overflow: hidden;
   background: rgba(7, 10, 18, 0.85);
@@ -1422,8 +1407,8 @@ p {
 
 .detail-hero-poster img {
   width: 100%;
-  height: 100%;
-  object-fit: contain;
+  height: auto;
+  object-fit: cover;
   display: block;
 }
 
@@ -2504,10 +2489,13 @@ p {
 .merch-stage {
   position: relative;
   width: 100%;
-  height: 360px;
+  max-width: 480px;
+  margin: 0 auto;
+  aspect-ratio: 1 / 1;
+  height: auto;
   border-radius: 16px;
   overflow: hidden;
-  background: #070a12;
+  background: #ffffff;
   border: 1px solid rgba(11, 15, 25, 0.12);
   display: flex;
   align-items: center;
@@ -2517,7 +2505,7 @@ p {
 .merch-stage img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   display: block;
 }
 
@@ -2554,7 +2542,7 @@ p {
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  object-fit: contain;
+  object-fit: cover;
   background: #070a12;
   display: block;
 }
@@ -2599,6 +2587,7 @@ p {
 
 @media (max-width: 760px) {
   .merch-stage {
-    height: 290px;
+    max-width: none;
+    height: auto;
   }
 }
