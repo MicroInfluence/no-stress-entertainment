@@ -147,6 +147,7 @@ export function Navbar() {
   const links = [
     { href: "/", label: "Home" },
     { href: "/discover", label: "Discover" },
+    { href: "/merch", label: "Merch" },
     { href: "/about", label: "About" },
     { href: "/account", label: "My Tickets" },
   ];

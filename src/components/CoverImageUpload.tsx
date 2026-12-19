@@ -7,6 +7,9 @@ interface CoverImageUploadProps {
   onChange: (url: string) => void;
   required?: boolean;
   label?: string;
+  folder?: "posters" | "merch";
+  helperText?: string;
+  buttonLabel?: string;
 }
 
 async function compressImageIfNeeded(file: File): Promise<File> {
@@ -64,6 +67,9 @@ export function CoverImageUpload({
   onChange,
   required = false,
   label = "Event Cover Photo / Flyer",
+  folder = "posters",
+  helperText = "Portrait 4:5 flyers and landscape posters both display uncropped.",
+  buttonLabel,
 }: CoverImageUploadProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -80,6 +86,7 @@ export function CoverImageUpload({
       const prepared = await compressImageIfNeeded(rawFile);
       const formData = new FormData();
       formData.append("file", prepared);
+      formData.append("folder", folder);
 
       const res = await fetch("/api/media/upload", {
         method: "POST",
@@ -164,7 +171,13 @@ export function CoverImageUpload({
             onClick={() => inputRef.current?.click()}
             className="btn btn-primary btn-sm"
           >
-            {uploading ? "Uploading Photo..." : value ? "Replace Cover Photo" : "Upload Cover Photo"}
+            {uploading
+              ? "Uploading Photo..."
+              : value
+              ? buttonLabel
+                ? `Replace ${buttonLabel}`
+                : "Replace Cover Photo"
+              : buttonLabel || "Upload Cover Photo"}
           </button>
           {value && (
             <button
@@ -176,7 +189,7 @@ export function CoverImageUpload({
             </button>
           )}
           <span style={{ fontSize: 12, color: "var(--nse-slate-light)" }}>
-            Portrait 4:5 flyers and landscape posters both display uncropped.
+            {helperText}
           </span>
         </div>
 

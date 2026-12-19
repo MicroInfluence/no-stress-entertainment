@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, toPlainArray } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { isLivePaystackConfigured } from "@/lib/paystack";
+import { parseMerchRow } from "@/lib/merch";
 
 export async function GET() {
   try {
@@ -70,6 +71,28 @@ export async function GET() {
       )
     );
 
+    const merchItems = toPlainArray<Record<string, unknown>>(
+      await db.all(
+        `SELECT m.*, e.title as event_title, e.slug as event_slug,
+                COALESCE(NULLIF(u.organization_name, ''), u.name) as organization_name
+         FROM merch_items m
+         JOIN events e ON e.id = m.event_id
+         JOIN users u ON u.id = m.organizer_id
+         ORDER BY m.created_at DESC`
+      )
+    ).map(parseMerchRow);
+
+    const merchOrders = toPlainArray<Record<string, unknown>>(
+      await db.all(
+        `SELECT mo.*, m.title as merch_title, e.title as event_title, e.slug as event_slug
+         FROM merch_orders mo
+         JOIN merch_items m ON m.id = mo.merch_id
+         JOIN events e ON e.id = mo.event_id
+         ORDER BY mo.created_at DESC
+         LIMIT 50`
+      )
+    );
+
     const userCount = Number(((await db.first<{ c: number }>("SELECT COUNT(*) as c FROM users"))?.c) ?? 0);
     const ticketCount = Number(((await db.first<{ c: number }>("SELECT COUNT(*) as c FROM tickets"))?.c) ?? 0);
 
@@ -85,18 +108,28 @@ export async function GET() {
         (typeof e.pending_changes_json === "string" && e.pending_changes_json.trim().length > 0)
     ).length;
 
-    const pendingTransfers = orders.filter(
-      (o) =>
-        o.payment_status === "awaiting_verification" ||
-        o.payment_status === "pending_transfer"
-    ).length;
+    const pendingTransfers =
+      orders.filter(
+        (o) =>
+          o.payment_status === "awaiting_verification" ||
+          o.payment_status === "pending_transfer"
+      ).length +
+      merchOrders.filter(
+        (o) =>
+          o.payment_status === "awaiting_verification" ||
+          o.payment_status === "pending_transfer"
+      ).length;
 
     const pendingPayouts = payouts.filter((p) => String(p.status) === "pending").length;
+    const pendingMerchReviews = merchItems.filter((m) => m.status === "pending").length;
+    const merchGmvNgn = merchOrders
+      .filter((o) => o.payment_status === "paid")
+      .reduce((s, o) => s + Number(o.total_ngn || 0), 0);
 
     return NextResponse.json({
       paystackLiveMode: isLivePaystackConfigured(),
       kpis: {
-        platformGmvNgn: catalogGmv,
+        platformGmvNgn: catalogGmv + merchGmvNgn,
         platformFeesNgn: estimatedPlatformFees,
         totalUsers: userCount,
         totalTicketsIssued: ticketCount,
@@ -105,10 +138,14 @@ export async function GET() {
         pendingReviews,
         pendingTransfers,
         pendingPayouts,
+        pendingMerchReviews,
+        merchGmvNgn,
       },
       events,
       organizers,
       orders,
+      merchItems,
+      merchOrders,
       payouts,
       webhooks,
       subscribers,

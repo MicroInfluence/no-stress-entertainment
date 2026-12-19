@@ -35,6 +35,8 @@ interface OrganizerOverview {
     paidOutNgn: number;
     pendingPayoutsNgn?: number;
     availableBalanceNgn: number;
+    merchRevenueNgn?: number;
+    merchSoldCount?: number;
   };
   events: Array<{
     id: number;
@@ -71,6 +73,45 @@ interface OrganizerOverview {
     status: string;
     created_at: string;
   }>;
+  merchItems?: Array<{
+    id: number;
+    slug: string;
+    event_id: number;
+    event_title?: string;
+    event_slug?: string;
+    title: string;
+    description: string;
+    price_ngn: number;
+    stock_total: number;
+    stock_sold: number;
+    remaining: number;
+    sizes: string[];
+    variants: Array<{ name: string; image: string }>;
+    images: string[];
+    fulfillment_note: string;
+    status: string;
+    created_at: string;
+  }>;
+  merchOrders?: Array<{
+    id: number;
+    reference: string;
+    merch_title: string;
+    event_title: string;
+    event_slug: string;
+    buyer_name: string;
+    buyer_email: string;
+    buyer_phone: string;
+    selected_variant: string;
+    selected_size: string;
+    quantity: number;
+    total_ngn: number;
+    delivery_method: string;
+    delivery_address: string;
+    payment_status: string;
+    pickup_code: string;
+    fulfilled: number;
+    created_at: string;
+  }>;
 }
 
 export default function OrganizerPage() {
@@ -89,7 +130,7 @@ export default function OrganizerPage() {
   const [authForgot, setAuthForgot] = useState(false);
   const [authInfo, setAuthInfo] = useState("");
 
-  const [tab, setTab] = useState<"events" | "create" | "checkin" | "payouts">("events");
+  const [tab, setTab] = useState<"events" | "create" | "merch" | "checkin" | "payouts">("events");
   const [data, setData] = useState<OrganizerOverview | null>(null);
   const [loading, setLoading] = useState(false);
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
@@ -135,6 +176,23 @@ export default function OrganizerPage() {
   const [requestingPayout, setRequestingPayout] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
 
+  // Organizer Merch Builder State
+  const [merchEventId, setMerchEventId] = useState<string>("");
+  const [merchTitle, setMerchTitle] = useState("");
+  const [merchPrice, setMerchPrice] = useState("15000");
+  const [merchStock, setMerchStock] = useState("100");
+  const [merchSizes, setMerchSizes] = useState("S, M, L, XL, XXL");
+  const [merchDescription, setMerchDescription] = useState("");
+  const [merchFulfillmentNote, setMerchFulfillmentNote] = useState(
+    "Free pickup at the event merch desk or coordinate delivery via WhatsApp after payment verification."
+  );
+  const [merchVariants, setMerchVariants] = useState<Array<{ name: string; image: string }>>([
+    { name: "Default Edition", image: "" },
+  ]);
+  const [creatingMerch, setCreatingMerch] = useState(false);
+  const [updatingMerchSlug, setUpdatingMerchSlug] = useState<string | null>(null);
+  const [updatingMerchOrderRef, setUpdatingMerchOrderRef] = useState<string | null>(null);
+
   const canAccess = user?.role === "organizer";
 
   const loadDashboard = useCallback(async () => {
@@ -147,6 +205,9 @@ export default function OrganizerPage() {
         setData(json);
         if (json.organizer.bank_name) setBankName(json.organizer.bank_name);
         if (json.organizer.account_number) setAccountNumber(json.organizer.account_number);
+        if (json.events.length > 0) {
+          setMerchEventId((prev) => prev || String(json.events[0].id));
+        }
       }
     } finally {
       setLoading(false);
@@ -295,6 +356,111 @@ export default function OrganizerPage() {
       await loadDashboard();
     } finally {
       setRequestingPayout(false);
+    }
+  }
+
+  async function handleCreateMerch(e: React.FormEvent) {
+    e.preventDefault();
+    const cleanVariants = merchVariants
+      .map((v) => ({ name: v.name.trim(), image: v.image.trim() }))
+      .filter((v) => Boolean(v.name && v.image));
+
+    if (!merchEventId) {
+      pushToast("Please select which event this merch belongs to.", "error");
+      return;
+    }
+    if (cleanVariants.length === 0) {
+      pushToast("Upload at least one merch photo and enter its color/variant name.", "error");
+      return;
+    }
+
+    setCreatingMerch(true);
+    try {
+      const res = await fetch("/api/merch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event_id: Number(merchEventId),
+          title: merchTitle,
+          description: merchDescription,
+          price_ngn: Number(merchPrice) || 0,
+          stock_total: Number(merchStock) || 50,
+          sizes: merchSizes
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean),
+          variants: cleanVariants,
+          fulfillment_note: merchFulfillmentNote,
+        }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        pushToast(out.error || "Could not publish merch.", "error");
+        return;
+      }
+      pushToast(out.message || "Merch item added!");
+      setMerchTitle("");
+      setMerchDescription("");
+      setMerchVariants([{ name: "Default Edition", image: "" }]);
+      await loadDashboard();
+    } finally {
+      setCreatingMerch(false);
+    }
+  }
+
+  async function handleToggleMerchStatus(slug: string, nextStatus: "published" | "paused") {
+    setUpdatingMerchSlug(slug);
+    try {
+      const res = await fetch(`/api/merch/${slug}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        pushToast(out.error || "Could not update merch status.", "error");
+        return;
+      }
+      pushToast(nextStatus === "published" ? "Merch item published." : "Merch item paused.");
+      await loadDashboard();
+    } finally {
+      setUpdatingMerchSlug(null);
+    }
+  }
+
+  async function handleDeleteMerch(slug: string) {
+    setUpdatingMerchSlug(slug);
+    try {
+      const res = await fetch(`/api/merch/${slug}`, { method: "DELETE" });
+      const out = await res.json();
+      if (!res.ok) {
+        pushToast(out.error || "Could not delete merch item.", "error");
+        return;
+      }
+      pushToast(out.message || "Merch item deleted.");
+      await loadDashboard();
+    } finally {
+      setUpdatingMerchSlug(null);
+    }
+  }
+
+  async function handleToggleMerchOrderFulfilled(reference: string, nextFulfilled: boolean) {
+    setUpdatingMerchOrderRef(reference);
+    try {
+      const res = await fetch("/api/merch/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reference, fulfilled: nextFulfilled }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        pushToast(out.error || "Could not update fulfillment.", "error");
+        return;
+      }
+      pushToast(out.message || "Merch order updated.");
+      await loadDashboard();
+    } finally {
+      setUpdatingMerchOrderRef(null);
     }
   }
 
@@ -701,6 +867,13 @@ export default function OrganizerPage() {
               onClick={() => setTab("create")}
             >
               Publish New Event
+            </button>
+            <button
+              type="button"
+              className={`tab-btn ${tab === "merch" ? "active" : ""}`}
+              onClick={() => setTab("merch")}
+            >
+              Merch Store ({data?.merchItems?.length || 0})
             </button>
             <button
               type="button"
@@ -1142,6 +1315,392 @@ export default function OrganizerPage() {
                       {creating ? "Publishing Event..." : "Publish Event & Enable Ticket Sales"}
                     </button>
                   </form>
+                </div>
+              )}
+
+              {/* TAB 2B: MERCH STORE BUILDER & ORDERS */}
+              {tab === "merch" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+                  <div className="panel" style={{ maxWidth: 860 }}>
+                    <h2 style={{ fontSize: 22, marginBottom: 6 }}>Add Event Merch</h2>
+                    <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 20 }}>
+                      Connect official merch (T-shirts, hoodies, caps, bundles) directly to one of your events. Customers can shop from your event page or on the dedicated Merch page using verified Bank Transfer checkout.
+                    </p>
+
+                    {!data?.events || data.events.length === 0 ? (
+                      <div style={{ fontSize: 14, color: "var(--nse-slate)" }}>
+                        Publish an event first before connecting merch items to it.
+                      </div>
+                    ) : (
+                      <form onSubmit={handleCreateMerch}>
+                        <div className="form-row-2">
+                          <div className="form-group">
+                            <label className="form-label">Connected Event</label>
+                            <select
+                              className="select"
+                              required
+                              value={merchEventId}
+                              onChange={(e) => setMerchEventId(e.target.value)}
+                            >
+                              {data.events.map((ev) => (
+                                <option key={ev.id} value={String(ev.id)}>
+                                  {ev.title}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Merch Item Title</label>
+                            <input
+                              className="input"
+                              required
+                              value={merchTitle}
+                              onChange={(e) => setMerchTitle(e.target.value)}
+                              placeholder="e.g. Official Event Graphic Tee"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="form-row-2">
+                          <div className="form-group">
+                            <label className="form-label">Unit Price (₦ NGN)</label>
+                            <input
+                              className="input mono"
+                              type="number"
+                              min={0}
+                              required
+                              value={merchPrice}
+                              onChange={(e) => setMerchPrice(e.target.value)}
+                            />
+                          </div>
+                          <div className="form-group">
+                            <label className="form-label">Total Stock Quantity</label>
+                            <input
+                              className="input mono"
+                              type="number"
+                              min={1}
+                              max={10000}
+                              required
+                              value={merchStock}
+                              onChange={(e) => setMerchStock(e.target.value)}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Available Sizes (Comma separated)</label>
+                          <input
+                            className="input"
+                            value={merchSizes}
+                            onChange={(e) => setMerchSizes(e.target.value)}
+                            placeholder="S, M, L, XL, XXL"
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Product Description</label>
+                          <textarea
+                            className="textarea"
+                            rows={3}
+                            required
+                            value={merchDescription}
+                            onChange={(e) => setMerchDescription(e.target.value)}
+                            placeholder="Fabric weight, fit details, print finish..."
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Pickup / Delivery Note</label>
+                          <input
+                            className="input"
+                            value={merchFulfillmentNote}
+                            onChange={(e) => setMerchFulfillmentNote(e.target.value)}
+                            placeholder="Free pickup at the venue merch desk..."
+                          />
+                        </div>
+
+                        <div style={{ marginTop: 18, marginBottom: 18 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                            <h3 style={{ fontSize: 16 }}>Color Variants &amp; Product Photos</h3>
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() =>
+                                setMerchVariants((prev) => [
+                                  ...prev,
+                                  { name: `Option ${prev.length + 1}`, image: "" },
+                                ])
+                              }
+                            >
+                              + Add Color / Photo
+                            </button>
+                          </div>
+
+                          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                            {merchVariants.map((variant, idx) => (
+                              <div
+                                key={idx}
+                                style={{
+                                  padding: 14,
+                                  borderRadius: 14,
+                                  background: "var(--nse-alabaster)",
+                                  border: "1px solid var(--nse-border-light)",
+                                }}
+                              >
+                                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 10 }}>
+                                  <div style={{ flex: "1 1 200px" }}>
+                                    <label className="form-label">Color / Variant Name</label>
+                                    <input
+                                      className="input"
+                                      required
+                                      value={variant.name}
+                                      onChange={(e) => {
+                                        const next = [...merchVariants];
+                                        next[idx] = { ...next[idx], name: e.target.value };
+                                        setMerchVariants(next);
+                                      }}
+                                      placeholder="e.g. White, Black"
+                                    />
+                                  </div>
+                                  {merchVariants.length > 1 && (
+                                    <button
+                                      type="button"
+                                      className="btn btn-outline btn-sm"
+                                      onClick={() =>
+                                        setMerchVariants((prev) => prev.filter((_, i) => i !== idx))
+                                      }
+                                    >
+                                      Remove Variant
+                                    </button>
+                                  )}
+                                </div>
+
+                                <CoverImageUpload
+                                  folder="merch"
+                                  label={`Photo for ${variant.name || `Variant ${idx + 1}`}`}
+                                  buttonLabel="Upload Product Photo"
+                                  helperText="Square or portrait product photos display clean and uncropped."
+                                  value={variant.image}
+                                  onChange={(url) => {
+                                    const next = [...merchVariants];
+                                    next[idx] = { ...next[idx], image: url };
+                                    setMerchVariants(next);
+                                  }}
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <button type="submit" disabled={creatingMerch} className="btn btn-primary btn-lg">
+                          {creatingMerch ? "Publishing Merch..." : "Publish Merch to Event"}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+
+                  <div className="panel">
+                    <h2 style={{ fontSize: 20, marginBottom: 14 }}>Your Merch Catalog</h2>
+                    {!data?.merchItems || data.merchItems.length === 0 ? (
+                      <p style={{ fontSize: 13, color: "var(--nse-slate)" }}>
+                        No merch items connected to your events yet.
+                      </p>
+                    ) : (
+                      <div className="table-wrap">
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>Item</th>
+                              <th>Connected Event</th>
+                              <th>Price</th>
+                              <th>Sold / Stock</th>
+                              <th>Status</th>
+                              <th>Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {data.merchItems.map((m) => (
+                              <tr key={m.id}>
+                                <td>
+                                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                                    {m.images[0] && (
+                                      <img
+                                        src={m.images[0]}
+                                        alt={m.title}
+                                        style={{
+                                          width: 42,
+                                          height: 42,
+                                          borderRadius: 8,
+                                          objectFit: "contain",
+                                          background: "#070a12",
+                                          flexShrink: 0,
+                                        }}
+                                      />
+                                    )}
+                                    <div>
+                                      <strong>{m.title}</strong>
+                                      <div style={{ fontSize: 11, color: "var(--nse-slate)" }}>
+                                        {m.variants.map((v) => v.name).join(" / ")} · {m.sizes.join(", ")}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td>{m.event_title}</td>
+                                <td className="mono" style={{ fontWeight: 700 }}>
+                                  {formatNaira(m.price_ngn)}
+                                </td>
+                                <td className="mono">
+                                  {m.stock_sold} / {m.stock_total}
+                                </td>
+                                <td>
+                                  <span
+                                    className={`badge ${
+                                      m.status === "published"
+                                        ? "badge-success"
+                                        : m.status === "pending"
+                                        ? "badge-warning"
+                                        : "badge-danger"
+                                    }`}
+                                  >
+                                    {m.status.toUpperCase()}
+                                  </span>
+                                </td>
+                                <td>
+                                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                                    {m.status !== "pending" && (
+                                      <button
+                                        type="button"
+                                        disabled={updatingMerchSlug === m.slug}
+                                        className="btn btn-outline btn-sm"
+                                        onClick={() =>
+                                          handleToggleMerchStatus(
+                                            m.slug,
+                                            m.status === "published" ? "paused" : "published"
+                                          )
+                                        }
+                                      >
+                                        {m.status === "published" ? "Pause" : "Publish"}
+                                      </button>
+                                    )}
+                                    {m.event_slug && (
+                                      <a
+                                        href={buildPortalUrl("public", host, `/merch?event=${encodeURIComponent(m.event_slug)}`)}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="btn btn-black btn-sm"
+                                      >
+                                        View Store
+                                      </a>
+                                    )}
+                                    {m.stock_sold === 0 && (
+                                      <button
+                                        type="button"
+                                        disabled={updatingMerchSlug === m.slug}
+                                        className="btn btn-outline btn-sm"
+                                        onClick={() => handleDeleteMerch(m.slug)}
+                                      >
+                                        Delete
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="panel">
+                    <h2 style={{ fontSize: 20, marginBottom: 14 }}>Merch Orders &amp; Fulfillment</h2>
+                    {!data?.merchOrders || data.merchOrders.length === 0 ? (
+                      <p style={{ fontSize: 13, color: "var(--nse-slate)" }}>
+                        No merch orders yet.
+                      </p>
+                    ) : (
+                      <div className="table-wrap">
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>Reference &amp; Code</th>
+                              <th>Buyer</th>
+                              <th>Item &amp; Option</th>
+                              <th>Fulfillment</th>
+                              <th>Total</th>
+                              <th>Payment</th>
+                              <th>Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {data.merchOrders.map((mo) => (
+                              <tr key={mo.id}>
+                                <td>
+                                  <div className="mono" style={{ fontWeight: 700 }}>{mo.reference}</div>
+                                  {mo.pickup_code && (
+                                    <div className="mono" style={{ fontSize: 12, color: "var(--nse-blue)", fontWeight: 800 }}>
+                                      {mo.pickup_code}
+                                    </div>
+                                  )}
+                                </td>
+                                <td>
+                                  <strong>{mo.buyer_name}</strong>
+                                  <div style={{ fontSize: 12, color: "var(--nse-slate)" }}>
+                                    {mo.buyer_phone || mo.buyer_email}
+                                  </div>
+                                </td>
+                                <td>
+                                  <strong>{mo.quantity}× {mo.merch_title}</strong>
+                                  <div style={{ fontSize: 12, color: "var(--nse-slate)" }}>
+                                    {[mo.selected_variant, mo.selected_size ? `Size ${mo.selected_size}` : ""].filter(Boolean).join(" · ")}
+                                  </div>
+                                </td>
+                                <td style={{ fontSize: 12 }}>
+                                  {mo.delivery_method === "delivery"
+                                    ? `Delivery: ${mo.delivery_address || "Coordinate"}`
+                                    : "Event Desk Pickup"}
+                                </td>
+                                <td className="mono" style={{ fontWeight: 800 }}>
+                                  {formatNaira(Number(mo.total_ngn))}
+                                </td>
+                                <td>
+                                  <span
+                                    className={`badge ${
+                                      mo.payment_status === "paid"
+                                        ? "badge-success"
+                                        : mo.payment_status === "declined"
+                                        ? "badge-danger"
+                                        : "badge-warning"
+                                    }`}
+                                  >
+                                    {mo.payment_status.replace(/_/g, " ").toUpperCase()}
+                                  </span>
+                                </td>
+                                <td>
+                                  {mo.payment_status === "paid" ? (
+                                    <button
+                                      type="button"
+                                      disabled={updatingMerchOrderRef === mo.reference}
+                                      className={`btn btn-sm ${mo.fulfilled ? "btn-outline" : "btn-primary"}`}
+                                      onClick={() =>
+                                        handleToggleMerchOrderFulfilled(mo.reference, mo.fulfilled !== 1)
+                                      }
+                                    >
+                                      {mo.fulfilled ? "Fulfilled (Undo)" : "Mark Fulfilled"}
+                                    </button>
+                                  ) : (
+                                    <span style={{ fontSize: 12, color: "var(--nse-slate-light)" }}>
+                                      Awaiting verify
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 

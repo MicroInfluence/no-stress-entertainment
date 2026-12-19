@@ -25,6 +25,23 @@ interface OrderRecord {
   created_at: string;
 }
 
+interface MerchOrderRecord {
+  id: number;
+  reference: string;
+  merch_title: string;
+  event_title: string;
+  event_slug: string;
+  selected_variant: string;
+  selected_size: string;
+  quantity: number;
+  total_ngn: number;
+  delivery_method: string;
+  payment_status: string;
+  pickup_code: string;
+  fulfilled: number;
+  created_at: string;
+}
+
 interface SavedEventItem {
   id: number;
   slug: string;
@@ -44,6 +61,7 @@ export default function AccountPage() {
   const [tab, setTab] = useState<"tickets" | "orders" | "saved" | "profile">("tickets");
   const [tickets, setTickets] = useState<TicketItemData[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [merchOrders, setMerchOrders] = useState<MerchOrderRecord[]>([]);
   const [savedEvents, setSavedEvents] = useState<SavedEventItem[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -78,6 +96,7 @@ export default function AccountPage() {
         const data = await res.json();
         setTickets(data.tickets || []);
         setOrders(data.orders || []);
+        setMerchOrders(data.merchOrders || []);
         setSavedEvents(data.savedEvents || []);
       }
     } finally {
@@ -412,58 +431,132 @@ export default function AccountPage() {
               )}
 
               {tab === "orders" && (
-                <div className="panel">
-                  <h2 style={{ fontSize: 20, marginBottom: 16 }}>Order &amp; Payment History</h2>
-                  {orders.length === 0 ? (
-                    <p style={{ color: "var(--nse-slate)" }}>No orders placed yet.</p>
-                  ) : (
-                    <div className="table-wrap">
-                      <table className="data-table">
-                        <thead>
-                          <tr>
-                            <th>Order Ref</th>
-                            <th>Event</th>
-                            <th>Tier &amp; Qty</th>
-                            <th>Channel</th>
-                            <th>Total Paid</th>
-                            <th>Date</th>
-                            <th>Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {orders.map((o) => (
-                            <tr key={o.id}>
-                              <td className="mono" style={{ fontWeight: 700 }}>
-                                {o.reference}
-                              </td>
-                              <td>
-                                <Link href={`/events/${o.event_slug}`} style={{ fontWeight: 700 }}>
-                                  {o.event_title}
-                                </Link>
-                              </td>
-                              <td>
-                                {o.quantity}× {o.tier_name}
-                              </td>
-                              <td style={{ textTransform: "uppercase", fontSize: 12 }}>
-                                {o.payment_channel.replace("_", " ")}
-                              </td>
-                              <td className="mono" style={{ fontWeight: 800 }}>
-                                {formatNaira(Number(o.total_ngn))}
-                              </td>
-                              <td>{formatDateTimeShort(o.created_at)}</td>
-                              <td>
-                                <span
-                                  className={`badge ${
-                                    o.payment_status === "paid" ? "badge-success" : "badge-warning"
-                                  }`}
-                                >
-                                  {o.payment_status.toUpperCase()}
-                                </span>
-                              </td>
+                <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+                  <div className="panel">
+                    <h2 style={{ fontSize: 20, marginBottom: 16 }}>Ticket Order &amp; Payment History</h2>
+                    {orders.length === 0 ? (
+                      <p style={{ color: "var(--nse-slate)" }}>No ticket orders placed yet.</p>
+                    ) : (
+                      <div className="table-wrap">
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>Order Ref</th>
+                              <th>Event</th>
+                              <th>Tier &amp; Qty</th>
+                              <th>Channel</th>
+                              <th>Total Paid</th>
+                              <th>Date</th>
+                              <th>Status</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody>
+                            {orders.map((o) => (
+                              <tr key={o.id}>
+                                <td className="mono" style={{ fontWeight: 700 }}>
+                                  <Link
+                                    href={`/checkout/verify?reference=${encodeURIComponent(o.reference)}&mode=bank_transfer`}
+                                    style={{ color: "var(--nse-blue)" }}
+                                  >
+                                    {o.reference}
+                                  </Link>
+                                </td>
+                                <td>
+                                  <Link href={`/events/${o.event_slug}`} style={{ fontWeight: 700 }}>
+                                    {o.event_title}
+                                  </Link>
+                                </td>
+                                <td>
+                                  {o.quantity}× {o.tier_name}
+                                </td>
+                                <td style={{ textTransform: "uppercase", fontSize: 12 }}>
+                                  {o.payment_channel.replace("_", " ")}
+                                </td>
+                                <td className="mono" style={{ fontWeight: 800 }}>
+                                  {formatNaira(Number(o.total_ngn))}
+                                </td>
+                                <td>{formatDateTimeShort(o.created_at)}</td>
+                                <td>
+                                  <span
+                                    className={`badge ${
+                                      o.payment_status === "paid" ? "badge-success" : "badge-warning"
+                                    }`}
+                                  >
+                                    {o.payment_status.toUpperCase()}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+
+                  {merchOrders.length > 0 && (
+                    <div className="panel">
+                      <h2 style={{ fontSize: 20, marginBottom: 16 }}>Official Merch Orders</h2>
+                      <div className="table-wrap">
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>Order Ref</th>
+                              <th>Merch Item</th>
+                              <th>Event</th>
+                              <th>Pickup Code</th>
+                              <th>Total</th>
+                              <th>Status</th>
+                              <th>View</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {merchOrders.map((mo) => (
+                              <tr key={mo.id}>
+                                <td className="mono" style={{ fontWeight: 700 }}>{mo.reference}</td>
+                                <td>
+                                  <strong>{mo.merch_title}</strong>
+                                  <br />
+                                  <span style={{ fontSize: 12, color: "var(--nse-slate)" }}>
+                                    {mo.quantity}× {[mo.selected_variant, mo.selected_size ? `Size ${mo.selected_size}` : ""].filter(Boolean).join(" · ")}
+                                  </span>
+                                </td>
+                                <td>
+                                  <Link href={`/merch?event=${encodeURIComponent(mo.event_slug)}`} style={{ fontWeight: 600 }}>
+                                    {mo.event_title}
+                                  </Link>
+                                </td>
+                                <td className="mono" style={{ fontWeight: 800, color: "var(--nse-blue)" }}>
+                                  {mo.pickup_code || "Pending"}
+                                </td>
+                                <td className="mono" style={{ fontWeight: 800 }}>
+                                  {formatNaira(Number(mo.total_ngn))}
+                                </td>
+                                <td>
+                                  <span
+                                    className={`badge ${
+                                      mo.payment_status === "paid"
+                                        ? "badge-success"
+                                        : mo.payment_status === "declined"
+                                        ? "badge-danger"
+                                        : "badge-warning"
+                                    }`}
+                                  >
+                                    {mo.payment_status.replace(/_/g, " ").toUpperCase()}
+                                  </span>
+                                </td>
+                                <td>
+                                  <Link
+                                    href={`/checkout/verify?reference=${encodeURIComponent(mo.reference)}&mode=bank_transfer`}
+                                    className="btn btn-outline btn-sm"
+                                  >
+                                    Open
+                                  </Link>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
                   )}
                 </div>

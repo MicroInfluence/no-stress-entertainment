@@ -83,6 +83,18 @@ export function generatePaystackReference(): string {
   return `NSE-PS-${Date.now().toString(36).toUpperCase()}-${rand}`;
 }
 
+export function generateMerchReference(): string {
+  const rand = Math.random().toString(36).substring(2, 8).toUpperCase();
+  return `NSE-MR-${Date.now().toString(36).toUpperCase()}-${rand}`;
+}
+
+export function generateMerchPickupCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const pick = (len: number) =>
+    Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+  return `MERCH-${pick(4)}-${pick(4)}`;
+}
+
 export const EVENT_VIBES = [
   "Parties",
   "Clubs",

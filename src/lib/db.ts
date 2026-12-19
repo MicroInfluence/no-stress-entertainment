@@ -202,6 +202,56 @@ const SCHEMA_STATEMENTS = [
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   )`,
+  `CREATE TABLE IF NOT EXISTS merch_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    event_id INTEGER NOT NULL,
+    organizer_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    price_ngn INTEGER NOT NULL,
+    stock_total INTEGER NOT NULL DEFAULT 100,
+    stock_sold INTEGER NOT NULL DEFAULT 0,
+    sizes_json TEXT NOT NULL DEFAULT '["S","M","L","XL","XXL"]',
+    variants_json TEXT NOT NULL DEFAULT '[]',
+    images_json TEXT NOT NULL DEFAULT '[]',
+    fulfillment_note TEXT NOT NULL DEFAULT 'Pickup at the event merch desk or coordinate delivery via WhatsApp after verification.',
+    status TEXT NOT NULL DEFAULT 'published',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+    FOREIGN KEY (organizer_id) REFERENCES users(id)
+  )`,
+  `CREATE TABLE IF NOT EXISTS merch_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reference TEXT NOT NULL UNIQUE,
+    user_id INTEGER,
+    merch_id INTEGER NOT NULL,
+    event_id INTEGER NOT NULL,
+    buyer_name TEXT NOT NULL,
+    buyer_email TEXT NOT NULL,
+    buyer_phone TEXT NOT NULL DEFAULT '',
+    selected_variant TEXT NOT NULL DEFAULT '',
+    selected_size TEXT NOT NULL DEFAULT '',
+    quantity INTEGER NOT NULL DEFAULT 1,
+    unit_price_ngn INTEGER NOT NULL,
+    service_fee_ngn INTEGER NOT NULL DEFAULT 0,
+    total_ngn INTEGER NOT NULL,
+    delivery_method TEXT NOT NULL DEFAULT 'venue_pickup',
+    delivery_address TEXT NOT NULL DEFAULT '',
+    payment_status TEXT NOT NULL DEFAULT 'pending_transfer',
+    payment_channel TEXT NOT NULL DEFAULT 'bank_transfer',
+    transfer_bank TEXT NOT NULL DEFAULT '',
+    transfer_sender_name TEXT NOT NULL DEFAULT '',
+    transfer_note TEXT NOT NULL DEFAULT '',
+    transfer_receipt_url TEXT NOT NULL DEFAULT '',
+    pickup_code TEXT NOT NULL DEFAULT '',
+    fulfilled INTEGER NOT NULL DEFAULT 0,
+    paid_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (merch_id) REFERENCES merch_items(id),
+    FOREIGN KEY (event_id) REFERENCES events(id)
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_events_status_featured_date ON events (status, featured DESC, event_date ASC)`,
   `CREATE INDEX IF NOT EXISTS idx_ticket_tiers_event_id ON ticket_tiers (event_id)`,
   `CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders (user_id)`,
@@ -210,6 +260,10 @@ const SCHEMA_STATEMENTS = [
   `CREATE INDEX IF NOT EXISTS idx_tickets_user_id ON tickets (user_id)`,
   `CREATE INDEX IF NOT EXISTS idx_tickets_holder_email_lower ON tickets (LOWER(holder_email))`,
   `CREATE INDEX IF NOT EXISTS idx_tickets_event_id ON tickets (event_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_merch_items_event_status ON merch_items (event_id, status)`,
+  `CREATE INDEX IF NOT EXISTS idx_merch_orders_merch_id ON merch_orders (merch_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_merch_orders_event_id ON merch_orders (event_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_merch_orders_buyer_email_lower ON merch_orders (LOWER(buyer_email))`,
 ];
 
 async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>) {
@@ -300,6 +354,92 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
             created_at TEXT NOT NULL DEFAULT (datetime('now')),
             FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
           )`
+        )
+        .run();
+    }
+    try {
+      await d1.prepare("SELECT id FROM merch_items LIMIT 1").first();
+    } catch {
+      await d1
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS merch_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            slug TEXT NOT NULL UNIQUE,
+            event_id INTEGER NOT NULL,
+            organizer_id INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT '',
+            price_ngn INTEGER NOT NULL,
+            stock_total INTEGER NOT NULL DEFAULT 100,
+            stock_sold INTEGER NOT NULL DEFAULT 0,
+            sizes_json TEXT NOT NULL DEFAULT '["S","M","L","XL","XXL"]',
+            variants_json TEXT NOT NULL DEFAULT '[]',
+            images_json TEXT NOT NULL DEFAULT '[]',
+            fulfillment_note TEXT NOT NULL DEFAULT 'Pickup at the event merch desk or coordinate delivery via WhatsApp after verification.',
+            status TEXT NOT NULL DEFAULT 'published',
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE,
+            FOREIGN KEY (organizer_id) REFERENCES users(id)
+          )`
+        )
+        .run();
+      await d1
+        .prepare(
+          "CREATE INDEX IF NOT EXISTS idx_merch_items_event_status ON merch_items (event_id, status)"
+        )
+        .run();
+    }
+    try {
+      await d1.prepare("SELECT id FROM merch_orders LIMIT 1").first();
+    } catch {
+      await d1
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS merch_orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            reference TEXT NOT NULL UNIQUE,
+            user_id INTEGER,
+            merch_id INTEGER NOT NULL,
+            event_id INTEGER NOT NULL,
+            buyer_name TEXT NOT NULL,
+            buyer_email TEXT NOT NULL,
+            buyer_phone TEXT NOT NULL DEFAULT '',
+            selected_variant TEXT NOT NULL DEFAULT '',
+            selected_size TEXT NOT NULL DEFAULT '',
+            quantity INTEGER NOT NULL DEFAULT 1,
+            unit_price_ngn INTEGER NOT NULL,
+            service_fee_ngn INTEGER NOT NULL DEFAULT 0,
+            total_ngn INTEGER NOT NULL,
+            delivery_method TEXT NOT NULL DEFAULT 'venue_pickup',
+            delivery_address TEXT NOT NULL DEFAULT '',
+            payment_status TEXT NOT NULL DEFAULT 'pending_transfer',
+            payment_channel TEXT NOT NULL DEFAULT 'bank_transfer',
+            transfer_bank TEXT NOT NULL DEFAULT '',
+            transfer_sender_name TEXT NOT NULL DEFAULT '',
+            transfer_note TEXT NOT NULL DEFAULT '',
+            transfer_receipt_url TEXT NOT NULL DEFAULT '',
+            pickup_code TEXT NOT NULL DEFAULT '',
+            fulfilled INTEGER NOT NULL DEFAULT 0,
+            paid_at TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY (user_id) REFERENCES users(id),
+            FOREIGN KEY (merch_id) REFERENCES merch_items(id),
+            FOREIGN KEY (event_id) REFERENCES events(id)
+          )`
+        )
+        .run();
+      await d1
+        .prepare(
+          "CREATE INDEX IF NOT EXISTS idx_merch_orders_merch_id ON merch_orders (merch_id)"
+        )
+        .run();
+      await d1
+        .prepare(
+          "CREATE INDEX IF NOT EXISTS idx_merch_orders_event_id ON merch_orders (event_id)"
+        )
+        .run();
+      await d1
+        .prepare(
+          "CREATE INDEX IF NOT EXISTS idx_merch_orders_buyer_email_lower ON merch_orders (LOWER(buyer_email))"
         )
         .run();
     }
@@ -517,6 +657,49 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
       await d1
         .prepare("UPDATE users SET name = ?, email = ?, password_hash = ? WHERE id = ?")
         .bind(configuredName, nextEmail, passwordHash, existingAdmin.id)
+        .run();
+    }
+  }
+
+  // Idempotently seed official Vickijazz Live 2.0 T-Shirt merch if missing
+  const vickijazzEvent = await d1
+    .prepare("SELECT id, organizer_id FROM events WHERE slug = ? LIMIT 1")
+    .bind("vickijazz-live-2")
+    .first<{ id: number; organizer_id: number }>();
+
+  if (vickijazzEvent) {
+    const existingMerch = await d1
+      .prepare("SELECT id FROM merch_items WHERE slug = ? LIMIT 1")
+      .bind("vickijazz-live-2-official-tee")
+      .first<{ id: number }>();
+
+    if (!existingMerch) {
+      const variants = [
+        { name: "White", image: "/images/merch-vickijazz-tee-white.jpg" },
+        { name: "Black", image: "/images/merch-vickijazz-tee-black.jpg" },
+      ];
+      const images = [
+        "/images/merch-vickijazz-tee-white.jpg",
+        "/images/merch-vickijazz-tee-black.jpg",
+      ];
+      await d1
+        .prepare(
+          `INSERT INTO merch_items (slug, event_id, organizer_id, title, description, price_ngn, stock_total, stock_sold, sizes_json, variants_json, images_json, fulfillment_note, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, 'published')`
+        )
+        .bind(
+          "vickijazz-live-2-official-tee",
+          Number(vickijazzEvent.id),
+          Number(vickijazzEvent.organizer_id),
+          "Vickijazz Live 2.0 Official T-Shirt",
+          "Official limited-edition Vickijazz Live 2.0 heavyweight cotton tee featuring the signature magenta Vickijazz Live 2.0 print. Available in crisp White and Jet Black. Pick up at the Cherryl Lounge merch desk on event night or arrange delivery with our team after verification.",
+          15000,
+          200,
+          JSON.stringify(["S", "M", "L", "XL", "XXL"]),
+          JSON.stringify(variants),
+          JSON.stringify(images),
+          "Free pickup at Cherryl Lounge merch desk on Dec 23, 2026 or coordinate delivery via WhatsApp after payment verification."
+        )
         .run();
     }
   }

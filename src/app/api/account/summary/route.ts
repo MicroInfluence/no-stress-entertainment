@@ -61,10 +61,24 @@ export async function GET(req: Request) {
       )
     );
 
+    const merchOrders = toPlainArray<Record<string, unknown>>(
+      await db.all(
+        `SELECT mo.*, m.title as merch_title, e.title as event_title, e.slug as event_slug
+         FROM merch_orders mo
+         JOIN merch_items m ON m.id = mo.merch_id
+         JOIN events e ON e.id = mo.event_id
+         WHERE mo.user_id = ? OR LOWER(mo.buyer_email) = LOWER(?)
+         ORDER BY mo.created_at DESC`,
+        user.id,
+        user.email
+      )
+    );
+
     return NextResponse.json({
       user,
       tickets,
       orders,
+      merchOrders,
       savedEvents,
     });
   } catch (error) {

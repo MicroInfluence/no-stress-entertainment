@@ -30,6 +30,8 @@ export async function POST(req: Request) {
 
     const form = await req.formData();
     const file = form.get("file");
+    const rawFolder = String(form.get("folder") || "").trim().toLowerCase();
+    const folder = rawFolder === "merch" ? "merch" : "posters";
     if (!(file instanceof File) || file.size === 0) {
       return NextResponse.json({ error: "Image file is required." }, { status: 400 });
     }
@@ -55,7 +57,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: verified.error }, { status: 400 });
     }
 
-    const key = `posters/${Date.now()}-${crypto.randomBytes(12).toString("hex")}.${verified.ext}`;
+    const key = `${folder}/${Date.now()}-${crypto.randomBytes(12).toString("hex")}.${verified.ext}`;
 
     if (bucket) {
       await bucket.put(key, arrayBuffer, {

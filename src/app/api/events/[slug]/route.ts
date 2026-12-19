@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { sendAdminEventReviewAlertEmail } from "@/lib/email";
 import { cleanSafeMediaUrl, cleanText } from "@/lib/sanitize";
 import { COMING_SOON_DATE, isComingSoonDate } from "@/lib/format";
+import { parseMerchRow } from "@/lib/merch";
 
 export interface EditableTierInput {
   id?: number;
@@ -221,6 +222,18 @@ export async function GET(
       ? parsePendingChanges(ev.pending_changes_json)
       : null;
 
+    const merchRows = toPlainArray<Record<string, unknown>>(
+      await db.all(
+        `SELECT m.*, e.title as event_title, e.slug as event_slug, e.event_date, e.venue as event_venue, e.city as event_city
+         FROM merch_items m
+         JOIN events e ON e.id = m.event_id
+         WHERE m.event_id = ? AND m.status = 'published'
+         ORDER BY m.created_at DESC`,
+        Number(ev.id)
+      )
+    );
+    const merch = merchRows.map(parseMerchRow);
+
     return NextResponse.json({
       event: {
         ...ev,
@@ -229,6 +242,7 @@ export async function GET(
         review_note: canSeeReviewState ? ev.review_note || "" : "",
         highlights: parseArr(ev.highlights_json),
         tiers,
+        merch,
         saved,
       },
     });

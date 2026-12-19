@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb, getMediaBucket } from "@/lib/db";
 import { SAFE_SERVED_MEDIA_TYPES } from "@/lib/sanitize";
 
-const VALID_MEDIA_KEY = /^(posters|receipts)\/[A-Za-z0-9._-]+$/;
+const VALID_MEDIA_KEY = /^(posters|receipts|merch)\/[A-Za-z0-9._-]+$/;
 
 function buildSafeMediaHeaders(objectKey: string, rawContentType: string): Headers {
   const isReceipt = objectKey.startsWith("receipts/");

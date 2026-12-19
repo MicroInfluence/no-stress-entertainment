@@ -9,6 +9,7 @@ import { formatEventDate, formatNaira } from "@/lib/format";
 import { BANK_TRANSFER_ACCOUNTS, BankTransferAccount } from "@/lib/bank-accounts";
 
 interface OrderPayload {
+  orderType?: "ticket" | "merch";
   order: {
     reference: string;
     buyer_name: string;
@@ -24,6 +25,12 @@ interface OrderPayload {
     transfer_sender_name?: string;
     transfer_note?: string;
     transfer_receipt_url?: string;
+    selected_variant?: string;
+    selected_size?: string;
+    delivery_method?: string;
+    delivery_address?: string;
+    pickup_code?: string;
+    fulfilled?: number;
   };
   event: {
     title: string;
@@ -37,6 +44,14 @@ interface OrderPayload {
     name: string;
     price_ngn: number;
   };
+  merch?: {
+    id: number;
+    slug: string;
+    title: string;
+    fulfillment_note: string;
+    images: string[];
+    variants: Array<{ name: string; image: string }>;
+  } | null;
   tickets: TicketItemData[];
   bankAccounts?: BankTransferAccount[];
 }
@@ -101,7 +116,9 @@ function VerifyContent() {
   const mode = searchParams.get("mode") || "";
 
   const isBankTransferRef =
-    mode === "bank_transfer" || reference.toUpperCase().startsWith("NSE-BT-");
+    mode === "bank_transfer" ||
+    reference.toUpperCase().startsWith("NSE-BT-") ||
+    reference.toUpperCase().startsWith("NSE-MR-");
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -289,15 +306,28 @@ function VerifyContent() {
 
   const accounts = result.bankAccounts || BANK_TRANSFER_ACCOUNTS;
   const status = result.order.payment_status;
+  const isMerch = result.orderType === "merch" || reference.toUpperCase().startsWith("NSE-MR-");
+  const merchOptionLabel = [
+    result.order.selected_variant || "",
+    result.order.selected_size ? `Size ${result.order.selected_size}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const merchImage =
+    result.merch?.variants?.find((v) => v.name === result.order.selected_variant)?.image ||
+    result.merch?.images?.[0] ||
+    "";
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "2348147357287";
   const whatsappMsg = encodeURIComponent(
     `Hello No Stress Entertainment, I just sent a bank transfer of ${formatNaira(
       Number(result.order.total_ngn)
-    )} to ${selectedBank} for ${result.event.title} (${result.order.quantity}x ${
-      result.tier.name
-    }). Order Reference: ${result.order.reference}. Sender Name: ${
-      senderName || result.order.buyer_name
-    }.`
+    )} to ${selectedBank} for ${
+      isMerch
+        ? `${result.merch?.title || result.tier.name}${merchOptionLabel ? ` (${merchOptionLabel})` : ""}`
+        : result.event.title
+    } (${result.order.quantity}x ${result.tier.name}). Order Reference: ${
+      result.order.reference
+    }. Sender Name: ${senderName || result.order.buyer_name}.`
   );
 
   // ==================== BANK TRANSFER CHECKOUT & VERIFICATION STATUS ====================
@@ -325,6 +355,8 @@ function VerifyContent() {
             <h1 style={{ fontSize: "clamp(26px, 4vw, 40px)", color: "#fff", marginTop: 12 }}>
               {isAwaiting
                 ? "Receipt Uploaded for Verification"
+                : isMerch
+                ? `Complete Transfer for ${result.merch?.title || result.tier.name}`
                 : `Complete Transfer for ${result.event.title}`}
             </h1>
             <p style={{ color: "var(--nse-muted-dark)", marginTop: 8, fontSize: 15 }}>
@@ -394,11 +426,14 @@ function VerifyContent() {
                     }}
                   >
                     <strong>Your transfer receipt is safely with our team.</strong> Once your payment into{" "}
-                    <strong>{result.order.transfer_bank || selectedBank}</strong> is verified, you will immediately receive a confirmation email with your QR gate pass(es) at{" "}
+                    <strong>{result.order.transfer_bank || selectedBank}</strong> is verified, you will immediately receive a confirmation email with{" "}
+                    {isMerch ? "your merch pickup code" : "your QR gate pass(es)"} at{" "}
                     <strong>{result.order.buyer_email}</strong>. You can safely close this page or refresh below anytime.
                   </div>
                   <p style={{ fontSize: 13, color: "var(--nse-slate)", lineHeight: 1.65, marginBottom: 18 }}>
-                    Your serialized QR e-ticket(s) will also unlock automatically on this link and inside{" "}
+                    {isMerch
+                      ? "Your confirmed merch order and pickup code will also unlock automatically on this link and inside "
+                      : "Your serialized QR e-ticket(s) will also unlock automatically on this link and inside "}
                     <Link href="/account" style={{ color: "var(--nse-blue)", fontWeight: 700 }}>
                       My Tickets
                     </Link>{" "}
@@ -793,10 +828,14 @@ function VerifyContent() {
             </div>
 
             <aside className="checkout-card">
-              <div className="eyebrow">Order Summary</div>
-              <h3 style={{ fontSize: 20, marginBottom: 4 }}>{result.event.title}</h3>
+              <div className="eyebrow">{isMerch ? "Merch Order Summary" : "Order Summary"}</div>
+              <h3 style={{ fontSize: 20, marginBottom: 4 }}>
+                {isMerch ? result.merch?.title || result.tier.name : result.event.title}
+              </h3>
               <p style={{ fontSize: 13, color: "var(--nse-slate)", marginBottom: 16 }}>
-                {result.event.venue}, {result.event.city} · {formatEventDate(result.event.event_date)}
+                {isMerch
+                  ? `For ${result.event.title} · ${result.event.venue}, ${result.event.city}`
+                  : `${result.event.venue}, ${result.event.city} · ${formatEventDate(result.event.event_date)}`}
               </p>
 
               <div
@@ -810,21 +849,45 @@ function VerifyContent() {
                   fontSize: 13,
                 }}
               >
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "var(--nse-slate)" }}>Ticket Tier</span>
-                  <strong>{result.tier.name}</strong>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                  <span style={{ color: "var(--nse-slate)" }}>
+                    {isMerch ? "Item" : "Ticket Tier"}
+                  </span>
+                  <strong style={{ textAlign: "right" }}>{result.tier.name}</strong>
                 </div>
+                {isMerch && merchOptionLabel && (
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                    <span style={{ color: "var(--nse-slate)" }}>Color / Size</span>
+                    <strong style={{ textAlign: "right" }}>{merchOptionLabel}</strong>
+                  </div>
+                )}
+                {isMerch && (
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                    <span style={{ color: "var(--nse-slate)" }}>Fulfillment</span>
+                    <strong style={{ textAlign: "right" }}>
+                      {result.order.delivery_method === "delivery"
+                        ? "Delivery"
+                        : "Event Desk Pickup"}
+                    </strong>
+                  </div>
+                )}
+                {isMerch && result.order.delivery_method === "delivery" && result.order.delivery_address && (
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                    <span style={{ color: "var(--nse-slate)" }}>Address</span>
+                    <strong style={{ textAlign: "right", maxWidth: 200 }}>{result.order.delivery_address}</strong>
+                  </div>
+                )}
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
                   <span style={{ color: "var(--nse-slate)" }}>Quantity</span>
                   <strong className="mono">{result.order.quantity}</strong>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "var(--nse-slate)" }}>Attendee</span>
+                  <span style={{ color: "var(--nse-slate)" }}>{isMerch ? "Buyer" : "Attendee"}</span>
                   <strong>{result.order.buyer_name}</strong>
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
                   <span style={{ color: "var(--nse-slate)" }}>Email</span>
-                  <strong>{result.order.buyer_email}</strong>
+                  <strong style={{ overflowWrap: "anywhere", textAlign: "right" }}>{result.order.buyer_email}</strong>
                 </div>
               </div>
 
@@ -842,9 +905,159 @@ function VerifyContent() {
                 </span>
               </div>
               <p style={{ fontSize: 12, color: "var(--nse-slate-light)", marginTop: 10, lineHeight: 1.5 }}>
-                Upload your transfer receipt to complete confirmation. Once Admin verifies it, your unique serialized QR ticket link unlocks automatically.
+                {isMerch
+                  ? "Upload your transfer receipt to complete confirmation. Once Admin verifies it, your merch pickup code unlocks automatically."
+                  : "Upload your transfer receipt to complete confirmation. Once Admin verifies it, your unique serialized QR ticket link unlocks automatically."}
               </p>
             </aside>
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  // ==================== PAID / CONFIRMED MERCH ORDER ====================
+  if (isMerch) {
+    return (
+      <main>
+        <section className="portal-header">
+          <div className="container">
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }} className="badge badge-success">
+              Merch Order Confirmed
+            </div>
+            <h1 style={{ fontSize: "clamp(28px, 4vw, 42px)", color: "#fff", marginTop: 12 }}>
+              Your {result.merch?.title || result.tier.name} Is Reserved!
+            </h1>
+            <p style={{ color: "var(--nse-muted-dark)", marginTop: 8, fontSize: 15 }}>
+              Paid <strong style={{ color: "#fff" }}>{formatNaira(Number(result.order.total_ngn))}</strong>{" "}
+              · Reference{" "}
+              <span className="mono" style={{ color: "#6ba4ff" }}>
+                {result.order.reference}
+              </span>
+            </p>
+
+            <div className="no-print" style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 20 }}>
+              <Link href={`/merch?event=${encodeURIComponent(result.event.slug)}`} className="btn btn-primary">
+                Back to Event Merch
+              </Link>
+              <Link href={`/events/${result.event.slug}`} className="btn btn-outline-dark">
+                View Event Page
+              </Link>
+              <Link href="/account" className="btn btn-outline-dark">
+                Open My Account
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="section">
+          <div className="container" style={{ maxWidth: 820 }}>
+            <div className="panel">
+              <div
+                style={{
+                  background: "var(--nse-black)",
+                  color: "#fff",
+                  borderRadius: 16,
+                  padding: "20px 22px",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: 14,
+                  marginBottom: 20,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", color: "#8fb7ff", fontWeight: 700 }}>
+                    Official Merch Pickup / Verification Code
+                  </div>
+                  <div className="mono" style={{ fontSize: 28, fontWeight: 800, marginTop: 4 }}>
+                    {result.order.pickup_code || result.order.reference}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-white btn-sm no-print"
+                  onClick={() =>
+                    copyText(result.order.pickup_code || result.order.reference, "Merch Pickup Code")
+                  }
+                >
+                  Copy Pickup Code
+                </button>
+              </div>
+
+              <div className="merch-callout-row" style={{ alignItems: "flex-start" }}>
+                {merchImage && (
+                  <img
+                    src={merchImage}
+                    alt={result.merch?.title || result.tier.name}
+                    style={{
+                      width: 120,
+                      height: 120,
+                      borderRadius: 14,
+                      objectFit: "contain",
+                      background: "#070a12",
+                      border: "1px solid var(--nse-border-light)",
+                      flexShrink: 0,
+                    }}
+                  />
+                )}
+                <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 8, fontSize: 14 }}>
+                  <h2 style={{ fontSize: 22 }}>{result.merch?.title || result.tier.name}</h2>
+                  <div>
+                    <strong>Quantity &amp; Option:</strong> {result.order.quantity}x
+                    {merchOptionLabel ? ` (${merchOptionLabel})` : ""}
+                  </div>
+                  <div>
+                    <strong>Connected Event:</strong> {result.event.title} ({formatEventDate(result.event.event_date)})
+                  </div>
+                  <div>
+                    <strong>Fulfillment:</strong>{" "}
+                    {result.order.delivery_method === "delivery"
+                      ? `Delivery (${result.order.delivery_address || "Coordinate via WhatsApp"})`
+                      : `Event Desk Pickup at ${result.event.venue}, ${result.event.city}`}
+                  </div>
+                  <div>
+                    <strong>Status:</strong>{" "}
+                    <span className={`badge ${result.order.fulfilled ? "badge-success" : "badge-blue"}`}>
+                      {result.order.fulfilled ? "PICKED UP / DELIVERED" : "READY FOR PICKUP / DISPATCH"}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {result.merch?.fulfillment_note && (
+                <div
+                  style={{
+                    marginTop: 18,
+                    padding: "12px 14px",
+                    borderRadius: 12,
+                    background: "var(--nse-ice)",
+                    color: "var(--nse-blue-deep)",
+                    fontSize: 13,
+                    lineHeight: 1.55,
+                  }}
+                >
+                  <strong>Collection / Delivery Note:</strong> {result.merch.fulfillment_note}
+                </div>
+              )}
+
+              <div className="no-print" style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 18 }}>
+                <button type="button" onClick={() => window.print()} className="btn btn-black btn-sm">
+                  Print Merch Receipt
+                </button>
+                <a
+                  href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+                    `Hello No Stress Entertainment, my merch order ${result.order.reference} (Pickup Code: ${result.order.pickup_code || "Pending"}) is confirmed for ${result.order.quantity}x ${result.merch?.title || result.tier.name} (${merchOptionLabel}).`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-outline btn-sm"
+                >
+                  Coordinate via WhatsApp
+                </a>
+              </div>
+            </div>
           </div>
         </section>
       </main>

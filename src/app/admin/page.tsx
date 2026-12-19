@@ -24,6 +24,8 @@ interface AdminOverviewData {
     pendingReviews?: number;
     pendingTransfers?: number;
     pendingPayouts?: number;
+    pendingMerchReviews?: number;
+    merchGmvNgn?: number;
   };
   events: Array<{
     id: number;
@@ -65,6 +67,45 @@ interface AdminOverviewData {
     transfer_sender_name?: string;
     transfer_note?: string;
     transfer_receipt_url?: string;
+    created_at: string;
+  }>;
+  merchItems?: Array<{
+    id: number;
+    slug: string;
+    title: string;
+    event_title: string;
+    event_slug: string;
+    organization_name: string;
+    price_ngn: number;
+    stock_total: number;
+    stock_sold: number;
+    variants: Array<{ name: string; image: string }>;
+    sizes: string[];
+    images: string[];
+    status: string;
+  }>;
+  merchOrders?: Array<{
+    id: number;
+    reference: string;
+    buyer_name: string;
+    buyer_email: string;
+    buyer_phone?: string;
+    merch_title: string;
+    event_title: string;
+    selected_variant: string;
+    selected_size: string;
+    quantity: number;
+    total_ngn: number;
+    delivery_method: string;
+    delivery_address?: string;
+    payment_status: string;
+    payment_channel: string;
+    transfer_bank?: string;
+    transfer_sender_name?: string;
+    transfer_note?: string;
+    transfer_receipt_url?: string;
+    pickup_code?: string;
+    fulfilled?: number;
     created_at: string;
   }>;
   payouts?: Array<{
@@ -146,9 +187,18 @@ export default function AdminPage() {
   const [editUsePendingDraft, setEditUsePendingDraft] = useState(false);
   const [reviewingSlug, setReviewingSlug] = useState<string | null>(null);
   const [verifyingRef, setVerifyingRef] = useState<string | null>(null);
-  const [receiptModalOrder, setReceiptModalOrder] = useState<
-    AdminOverviewData["orders"][number] | null
-  >(null);
+  const [updatingMerchSlug, setUpdatingMerchSlug] = useState<string | null>(null);
+  const [receiptModalOrder, setReceiptModalOrder] = useState<{
+    reference: string;
+    buyer_name: string;
+    event_title: string;
+    tier_name: string;
+    quantity: number;
+    total_ngn: number;
+    transfer_bank?: string;
+    transfer_sender_name?: string;
+    transfer_receipt_url?: string;
+  } | null>(null);
 
   // Admin Password / Email Update Modal
   const [showSecurityModal, setShowSecurityModal] = useState(false);
@@ -231,6 +281,29 @@ export default function AdminPage() {
       loadAdmin();
     } finally {
       setUpdatingPayoutId(null);
+    }
+  }
+
+  async function handleToggleMerchModeration(
+    slug: string,
+    nextStatus: "published" | "paused"
+  ) {
+    setUpdatingMerchSlug(slug);
+    try {
+      const res = await fetch(`/api/merch/${slug}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      if (res.ok) {
+        pushToast(`Merch ${nextStatus === "published" ? "published" : "paused"}!`);
+        loadAdmin();
+      } else {
+        const out = await res.json().catch(() => ({}));
+        pushToast(out.error || "Could not update merch status.", "error");
+      }
+    } finally {
+      setUpdatingMerchSlug(null);
     }
   }
 
@@ -835,6 +908,83 @@ export default function AdminPage() {
                       </table>
                     </div>
                   </div>
+
+                  <div className="panel">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+                      <h2 style={{ fontSize: 20 }}>Official Merch Catalog</h2>
+                      {(data?.kpis.pendingMerchReviews || 0) > 0 && (
+                        <span className="badge badge-warning">
+                          {data?.kpis.pendingMerchReviews} Merch Pending Review
+                        </span>
+                      )}
+                    </div>
+                    {!data?.merchItems || data.merchItems.length === 0 ? (
+                      <p style={{ fontSize: 13, color: "var(--nse-slate)" }}>No merch items listed yet.</p>
+                    ) : (
+                      <div className="table-wrap">
+                        <table className="data-table">
+                          <thead>
+                            <tr>
+                              <th>Item</th>
+                              <th>Event &amp; Organizer</th>
+                              <th>Price</th>
+                              <th>Sold / Stock</th>
+                              <th>Status</th>
+                              <th>Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {data.merchItems.map((m) => (
+                              <tr key={m.id}>
+                                <td>
+                                  <strong>{m.title}</strong>
+                                  <div style={{ fontSize: 11, color: "var(--nse-slate)" }}>
+                                    {m.variants.map((v) => v.name).join(" / ")}
+                                  </div>
+                                </td>
+                                <td>
+                                  {m.event_title}
+                                  <div style={{ fontSize: 11, color: "var(--nse-slate)" }}>
+                                    {m.organization_name}
+                                  </div>
+                                </td>
+                                <td className="mono" style={{ fontWeight: 700 }}>{formatNaira(m.price_ngn)}</td>
+                                <td className="mono">{m.stock_sold} / {m.stock_total}</td>
+                                <td>
+                                  <span
+                                    className={`badge ${
+                                      m.status === "published"
+                                        ? "badge-success"
+                                        : m.status === "pending"
+                                        ? "badge-warning"
+                                        : "badge-danger"
+                                    }`}
+                                  >
+                                    {m.status.toUpperCase()}
+                                  </span>
+                                </td>
+                                <td>
+                                  <button
+                                    type="button"
+                                    disabled={updatingMerchSlug === m.slug}
+                                    className={`btn btn-sm ${m.status === "published" ? "btn-outline" : "btn-primary"}`}
+                                    onClick={() =>
+                                      handleToggleMerchModeration(
+                                        m.slug,
+                                        m.status === "published" ? "paused" : "published"
+                                      )
+                                    }
+                                  >
+                                    {m.status === "published" ? "Pause" : "Publish"}
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
@@ -869,6 +1019,11 @@ export default function AdminPage() {
                       (o) =>
                         o.payment_status === "awaiting_verification" ||
                         o.payment_status === "pending_transfer"
+                    ).length === 0 &&
+                    (data?.merchOrders || []).filter(
+                      (o) =>
+                        o.payment_status === "awaiting_verification" ||
+                        o.payment_status === "pending_transfer"
                     ).length === 0 ? (
                       <div style={{ fontSize: 13, color: "var(--nse-slate)", padding: "14px 0" }}>
                         No pending bank transfers right now.
@@ -879,7 +1034,7 @@ export default function AdminPage() {
                           <thead>
                             <tr>
                               <th>Reference</th>
-                              <th>Buyer &amp; Event</th>
+                              <th>Buyer &amp; Item / Event</th>
                               <th>Bank &amp; Sender</th>
                               <th>Receipt</th>
                               <th>Amount</th>
@@ -895,7 +1050,7 @@ export default function AdminPage() {
                                   o.payment_status === "pending_transfer"
                               )
                               .map((o) => (
-                                <tr key={o.id}>
+                                <tr key={`ticket-${o.id}`}>
                                   <td className="mono" style={{ fontWeight: 700 }}>
                                     {o.reference}
                                   </td>
@@ -961,6 +1116,102 @@ export default function AdminPage() {
                                   </td>
                                 </tr>
                               ))}
+                            {(data?.merchOrders || [])
+                              .filter(
+                                (mo) =>
+                                  mo.payment_status === "awaiting_verification" ||
+                                  mo.payment_status === "pending_transfer"
+                              )
+                              .map((mo) => {
+                                const tierSummary = `${mo.merch_title} (${[
+                                  mo.selected_variant,
+                                  mo.selected_size ? `Size ${mo.selected_size}` : "",
+                                ]
+                                  .filter(Boolean)
+                                  .join(", ")})`;
+                                return (
+                                  <tr key={`merch-${mo.id}`}>
+                                    <td className="mono" style={{ fontWeight: 700 }}>
+                                      <div>{mo.reference}</div>
+                                      <span className="badge badge-blue" style={{ marginTop: 4 }}>
+                                        MERCH
+                                      </span>
+                                    </td>
+                                    <td>
+                                      <strong>{mo.buyer_name}</strong>
+                                      <br />
+                                      <span style={{ fontSize: 12, color: "var(--nse-slate)" }}>
+                                        {mo.buyer_email} · {mo.quantity}× {tierSummary} ({mo.event_title})
+                                      </span>
+                                    </td>
+                                    <td>
+                                      <strong>{mo.transfer_bank || "Not selected yet"}</strong>
+                                      <br />
+                                      <span style={{ fontSize: 12, color: "var(--nse-slate)" }}>
+                                        Sender: {mo.transfer_sender_name || mo.buyer_name}
+                                        {mo.transfer_note ? ` · ${mo.transfer_note}` : ""}
+                                      </span>
+                                    </td>
+                                    <td>
+                                      {mo.transfer_receipt_url ? (
+                                        <button
+                                          type="button"
+                                          className="btn btn-black btn-sm"
+                                          onClick={() =>
+                                            setReceiptModalOrder({
+                                              reference: mo.reference,
+                                              buyer_name: mo.buyer_name,
+                                              event_title: mo.event_title,
+                                              tier_name: tierSummary,
+                                              quantity: mo.quantity,
+                                              total_ngn: mo.total_ngn,
+                                              transfer_bank: mo.transfer_bank,
+                                              transfer_sender_name: mo.transfer_sender_name,
+                                              transfer_receipt_url: mo.transfer_receipt_url,
+                                            })
+                                          }
+                                        >
+                                          View Receipt
+                                        </button>
+                                      ) : (
+                                        <span style={{ fontSize: 12, color: "var(--nse-slate-light)" }}>
+                                          Not uploaded
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="mono" style={{ fontWeight: 800 }}>
+                                      {formatNaira(Number(mo.total_ngn))}
+                                    </td>
+                                    <td>
+                                      <span className="badge badge-warning">
+                                        {mo.payment_status === "awaiting_verification"
+                                          ? "MERCH PAID - VERIFY"
+                                          : "AWAITING TRANSFER"}
+                                      </span>
+                                    </td>
+                                    <td>
+                                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                                        <button
+                                          type="button"
+                                          disabled={verifyingRef === mo.reference}
+                                          className="btn btn-primary btn-sm"
+                                          onClick={() => handleVerifyTransfer(mo.reference, "approve")}
+                                        >
+                                          {verifyingRef === mo.reference ? "Confirming..." : "Verify Merch"}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={verifyingRef === mo.reference}
+                                          className="btn btn-outline btn-sm"
+                                          onClick={() => handleVerifyTransfer(mo.reference, "decline")}
+                                        >
+                                          Decline
+                                        </button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
                           </tbody>
                         </table>
                       </div>
@@ -1014,6 +1265,65 @@ export default function AdminPage() {
                           </tbody>
                         </table>
                       </div>
+                    </div>
+
+                    <div className="panel">
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+                        <h2 style={{ fontSize: 20 }}>Recent Merch Orders</h2>
+                      </div>
+                      {!data?.merchOrders || data.merchOrders.length === 0 ? (
+                        <div style={{ fontSize: 13, color: "var(--nse-slate)" }}>No merch orders yet.</div>
+                      ) : (
+                        <div className="table-wrap">
+                          <table className="data-table">
+                            <thead>
+                              <tr>
+                                <th>Reference</th>
+                                <th>Buyer &amp; Merch</th>
+                                <th>Amount</th>
+                                <th>Status</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {data.merchOrders.map((mo) => (
+                                <tr key={mo.id}>
+                                  <td className="mono" style={{ fontWeight: 700 }}>
+                                    <div>{mo.reference}</div>
+                                    {mo.pickup_code && (
+                                      <div style={{ fontSize: 11, color: "var(--nse-blue)" }}>
+                                        {mo.pickup_code}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td>
+                                    <strong>{mo.buyer_name}</strong>
+                                    <br />
+                                    <span style={{ fontSize: 12, color: "var(--nse-slate)" }}>
+                                      {mo.quantity}× {mo.merch_title} ({mo.selected_variant} {mo.selected_size})
+                                    </span>
+                                  </td>
+                                  <td className="mono" style={{ fontWeight: 800 }}>
+                                    {formatNaira(Number(mo.total_ngn))}
+                                  </td>
+                                  <td>
+                                    <span
+                                      className={`badge ${
+                                        mo.payment_status === "paid"
+                                          ? "badge-success"
+                                          : mo.payment_status === "declined"
+                                          ? "badge-danger"
+                                          : "badge-warning"
+                                      }`}
+                                    >
+                                      {mo.payment_status.replace(/_/g, " ").toUpperCase()}
+                                    </span>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
                     </div>
 
                     <div className="panel">

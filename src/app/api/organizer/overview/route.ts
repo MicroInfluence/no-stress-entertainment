@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb, toPlainArray } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { parseMerchRow } from "@/lib/merch";
 
 export async function GET() {
   try {
@@ -65,6 +66,52 @@ export async function GET() {
       )
     );
 
+    const merchItems = toPlainArray<Record<string, unknown>>(
+      isAdmin
+        ? await db.all(
+            `SELECT m.*, e.title as event_title, e.slug as event_slug
+             FROM merch_items m
+             JOIN events e ON e.id = m.event_id
+             ORDER BY m.created_at DESC`
+          )
+        : await db.all(
+            `SELECT m.*, e.title as event_title, e.slug as event_slug
+             FROM merch_items m
+             JOIN events e ON e.id = m.event_id
+             WHERE e.organizer_id = ?
+             ORDER BY m.created_at DESC`,
+            user.id
+          )
+    ).map(parseMerchRow);
+
+    const merchOrders = toPlainArray<Record<string, unknown>>(
+      isAdmin
+        ? await db.all(
+            `SELECT mo.*, m.title as merch_title, e.title as event_title, e.slug as event_slug
+             FROM merch_orders mo
+             JOIN merch_items m ON m.id = mo.merch_id
+             JOIN events e ON e.id = mo.event_id
+             ORDER BY mo.created_at DESC
+             LIMIT 100`
+          )
+        : await db.all(
+            `SELECT mo.*, m.title as merch_title, e.title as event_title, e.slug as event_slug
+             FROM merch_orders mo
+             JOIN merch_items m ON m.id = mo.merch_id
+             JOIN events e ON e.id = mo.event_id
+             WHERE e.organizer_id = ?
+             ORDER BY mo.created_at DESC
+             LIMIT 100`,
+            user.id
+          )
+    );
+
+    const merchRevenue = merchItems.reduce(
+      (sum, m) => sum + m.stock_sold * m.price_ngn,
+      0
+    );
+    const merchSoldCount = merchItems.reduce((sum, m) => sum + m.stock_sold, 0);
+
     const grossRevenue = events.reduce((sum, e) => sum + Number(e.gross_revenue_ngn || 0), 0);
     const totalSold = events.reduce((sum, e) => sum + Number(e.total_sold || 0), 0);
     const checkedInCount = attendees.filter((a) => Number(a.checked_in) === 1).length;
@@ -90,10 +137,14 @@ export async function GET() {
         paidOutNgn: paidOut,
         pendingPayoutsNgn: pendingPayouts,
         availableBalanceNgn: availableBalance,
+        merchRevenueNgn: merchRevenue,
+        merchSoldCount,
       },
       events,
       attendees,
       payouts,
+      merchItems,
+      merchOrders,
     });
   } catch (error) {
     console.error("Organizer overview error:", error);

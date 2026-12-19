@@ -734,3 +734,132 @@ export async function sendPasswordResetEmail(params: {
     text,
   });
 }
+
+export async function sendMerchConfirmationEmail(params: {
+  buyerName: string;
+  buyerEmail: string;
+  orderReference: string;
+  pickupCode: string;
+  merchTitle: string;
+  eventTitle: string;
+  eventDate: string;
+  venue: string;
+  city: string;
+  selectedVariant: string;
+  selectedSize: string;
+  quantity: number;
+  totalNgn: number;
+  deliveryMethod: string;
+  deliveryAddress: string;
+  fulfillmentNote: string;
+}): Promise<SendEmailResult> {
+  const siteUrl = getPublicBaseUrl();
+  const formattedDate = formatEventDate(params.eventDate);
+  const amountLabel = params.totalNgn <= 0 ? "FREE" : formatNaira(params.totalNgn);
+  const verifyOrderUrl = `${siteUrl}/checkout/verify?reference=${encodeURIComponent(
+    params.orderReference
+  )}&mode=bank_transfer`;
+  const variantLine = [params.selectedVariant, params.selectedSize ? `Size ${params.selectedSize}` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  const fulfillmentLabel =
+    params.deliveryMethod === "delivery"
+      ? `Delivery${params.deliveryAddress ? ` (${params.deliveryAddress})` : ""}`
+      : `Venue Pickup (${params.venue}, ${params.city})`;
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px 0;">
+      Hi <strong>${escapeHtml(params.buyerName)}</strong>,
+    </p>
+    <p style="margin:0 0 18px 0;">
+      Your merch order for <strong>${escapeHtml(params.eventTitle)}</strong> has been verified and confirmed. Keep your pickup code ready when collecting your item or coordinating delivery with our team.
+    </p>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#0b1020;border-radius:14px;color:#ffffff;">
+      <tr>
+        <td style="padding:18px 20px;">
+          <div style="font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#8fb7ff;">
+            Merch Pickup / Verification Code
+          </div>
+          <div style="font-size:24px;font-weight:800;font-family:Consolas,'Courier New',monospace;letter-spacing:1.2px;margin-top:6px;color:#ffffff;">
+            ${escapeHtml(params.pickupCode)}
+          </div>
+          <div style="font-size:12px;color:#94a3b8;margin-top:4px;">
+            Reference: ${escapeHtml(params.orderReference)}
+          </div>
+
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:14px;border-top:1px solid rgba(255,255,255,0.14);padding-top:12px;font-size:13px;color:#cbd5e1;">
+            <tr>
+              <td style="padding:4px 0;color:#94a3b8;">Item</td>
+              <td align="right" style="padding:4px 0;color:#ffffff;font-weight:700;">${params.quantity}x ${escapeHtml(params.merchTitle)}</td>
+            </tr>
+            ${
+              variantLine
+                ? `<tr>
+                    <td style="padding:4px 0;color:#94a3b8;">Option / Size</td>
+                    <td align="right" style="padding:4px 0;color:#ffffff;font-weight:600;">${escapeHtml(variantLine)}</td>
+                  </tr>`
+                : ""
+            }
+            <tr>
+              <td style="padding:4px 0;color:#94a3b8;">Connected Event</td>
+              <td align="right" style="padding:4px 0;color:#ffffff;font-weight:600;">${escapeHtml(params.eventTitle)} (${escapeHtml(formattedDate)})</td>
+            </tr>
+            <tr>
+              <td style="padding:4px 0;color:#94a3b8;">Fulfillment</td>
+              <td align="right" style="padding:4px 0;color:#ffffff;font-weight:600;">${escapeHtml(fulfillmentLabel)}</td>
+            </tr>
+            <tr>
+              <td style="padding:4px 0;color:#94a3b8;">Total Paid</td>
+              <td align="right" style="padding:4px 0;color:#8fb7ff;font-weight:800;">${escapeHtml(amountLabel)}</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+
+    ${
+      params.fulfillmentNote
+        ? `<div style="margin-top:18px;padding:14px 16px;border-radius:12px;background-color:#eff6ff;border:1px solid #bfdbfe;font-size:13px;color:#1e3a8a;">
+            <strong>Collection / Delivery Note:</strong> ${escapeHtml(params.fulfillmentNote)}
+          </div>`
+        : ""
+    }
+
+    <div style="margin-top:20px;">
+      <a href="${verifyOrderUrl}" style="display:inline-block;background-color:#135bec;color:#ffffff;font-weight:700;font-size:13px;text-decoration:none;padding:11px 18px;border-radius:10px;">
+        View Confirmed Merch Receipt
+      </a>
+    </div>
+  `;
+
+  const text = [
+    `Hi ${params.buyerName},`,
+    ``,
+    `Your merch order for ${params.eventTitle} is confirmed!`,
+    `Pickup Code: ${params.pickupCode}`,
+    `Order Reference: ${params.orderReference}`,
+    `Item: ${params.quantity}x ${params.merchTitle}${variantLine ? ` (${variantLine})` : ""}`,
+    `Fulfillment: ${fulfillmentLabel}`,
+    `Total Paid: ${amountLabel}`,
+    params.fulfillmentNote ? `Note: ${params.fulfillmentNote}` : "",
+    ``,
+    `View Order: ${verifyOrderUrl}`,
+    `Support: ${SUPPORT_EMAIL} | WhatsApp: ${WHATSAPP_DISPLAY}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return sendResendEmail({
+    from: getTicketsFrom(),
+    to: params.buyerEmail,
+    replyTo: SUPPORT_EMAIL,
+    subject: `Merch Confirmed: ${params.merchTitle} (${params.pickupCode})`,
+    html: wrapEmailLayout({
+      eyebrow: "Merch Order Confirmed",
+      heading: "Your Merch Order is Confirmed",
+      bodyHtml,
+    }),
+    text,
+  });
+}

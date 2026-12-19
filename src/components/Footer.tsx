@@ -60,6 +60,7 @@ export function Footer() {
             <ul className="footer-links">
               <li><Link href="/">Home</Link></li>
               <li><Link href="/discover">Discover</Link></li>
+              <li><Link href="/merch">Merch</Link></li>
               <li><Link href="/about">About</Link></li>
               <li><Link href="/account">My Tickets</Link></li>
             </ul>

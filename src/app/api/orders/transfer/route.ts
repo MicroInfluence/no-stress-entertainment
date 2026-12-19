@@ -6,6 +6,7 @@ import { generateTicketQrDataUrl } from "@/lib/qr";
 import { sendAdminTransferAlertEmail } from "@/lib/email";
 import { checkRateLimit, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 import { cleanText, verifyUploadedFileBytes } from "@/lib/sanitize";
+import { parseMerchRow } from "@/lib/merch";
 
 const MAX_R2_BYTES = 5 * 1024 * 1024;
 const MAX_D1_BYTES = 1.5 * 1024 * 1024;
@@ -23,9 +24,42 @@ export async function GET(req: Request) {
       "SELECT * FROM orders WHERE UPPER(reference) = UPPER(?)",
       reference
     );
+
     if (!orderRow) {
-      return NextResponse.json({ error: "Order not found for this reference." }, { status: 404 });
+      const merchOrderRow = await db.first<Record<string, unknown>>(
+        "SELECT * FROM merch_orders WHERE UPPER(reference) = UPPER(?)",
+        reference
+      );
+      if (!merchOrderRow) {
+        return NextResponse.json({ error: "Order not found for this reference." }, { status: 404 });
+      }
+      const merchOrder = toPlain<Record<string, unknown>>(merchOrderRow);
+      const eventRow = await db.first<Record<string, unknown>>(
+        "SELECT title, slug, venue, city, event_date, doors_open, cover_image FROM events WHERE id = ?",
+        Number(merchOrder.event_id)
+      );
+      const merchItemRow = await db.first<Record<string, unknown>>(
+        "SELECT * FROM merch_items WHERE id = ?",
+        Number(merchOrder.merch_id)
+      );
+      const eventInfo = eventRow ? toPlain<Record<string, unknown>>(eventRow) : {};
+      const parsedMerch = merchItemRow ? parseMerchRow(toPlain<Record<string, unknown>>(merchItemRow)) : null;
+
+      return NextResponse.json({
+        ok: true,
+        orderType: "merch",
+        order: merchOrder,
+        event: eventInfo,
+        tier: {
+          name: parsedMerch?.title || "Event Merch",
+          price_ngn: Number(merchOrder.unit_price_ngn || 0),
+        },
+        merch: parsedMerch,
+        tickets: [],
+        bankAccounts: BANK_TRANSFER_ACCOUNTS,
+      });
     }
+
     const order = toPlain<Record<string, unknown>>(orderRow);
 
     const eventRow = await db.first<Record<string, unknown>>(
@@ -57,6 +91,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       ok: true,
+      orderType: "ticket",
       order,
       event: eventInfo,
       tier: tierInfo,
@@ -119,15 +154,34 @@ export async function POST(req: Request) {
        WHERE UPPER(o.reference) = UPPER(?)`,
       reference
     );
-    if (!orderRow) {
+
+    const merchOrderRow = !orderRow
+      ? await db.first<Record<string, unknown>>(
+          `SELECT mo.id, mo.reference, mo.payment_status, mo.buyer_name, mo.buyer_email, mo.buyer_phone,
+                  mo.quantity, mo.total_ngn, mo.selected_variant, mo.selected_size,
+                  e.title AS event_title, m.title AS merch_title
+           FROM merch_orders mo
+           JOIN events e ON e.id = mo.event_id
+           JOIN merch_items m ON m.id = mo.merch_id
+           WHERE UPPER(mo.reference) = UPPER(?)`,
+          reference
+        )
+      : null;
+
+    const targetRow = orderRow || merchOrderRow;
+    const isMerchOrder = Boolean(!orderRow && merchOrderRow);
+
+    if (!targetRow) {
       return NextResponse.json({ error: "Order not found." }, { status: 404 });
     }
 
-    if (orderRow.payment_status === "paid") {
+    if (targetRow.payment_status === "paid") {
       return NextResponse.json({
         ok: true,
         payment_status: "paid",
-        message: "This order is already verified and your QR tickets are ready.",
+        message: isMerchOrder
+          ? "This merch order is already verified and confirmed."
+          : "This order is already verified and your QR tickets are ready.",
       });
     }
 
@@ -152,7 +206,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: verified.error }, { status: 400 });
     }
 
-    const safeRef = String(orderRow.reference).replace(/[^A-Za-z0-9-]/g, "");
+    const safeRef = String(targetRow.reference).replace(/[^A-Za-z0-9-]/g, "");
     const key = `receipts/${safeRef}-${crypto.randomBytes(16).toString("hex")}.${verified.ext}`;
 
     if (bucket) {
@@ -162,7 +216,7 @@ export async function POST(req: Request) {
           cacheControl: "private, no-store",
         },
         customMetadata: {
-          orderReference: String(orderRow.reference),
+          orderReference: String(targetRow.reference),
         },
       });
     } else {
@@ -178,6 +232,55 @@ export async function POST(req: Request) {
 
     const receiptUrl = `/api/media/${key}`;
 
+    if (isMerchOrder) {
+      await db.run(
+        `UPDATE merch_orders
+         SET payment_status = 'awaiting_verification',
+             payment_channel = 'bank_transfer',
+             transfer_bank = ?,
+             transfer_sender_name = ?,
+             transfer_note = ?,
+             transfer_receipt_url = ?
+         WHERE id = ?`,
+        transferBank,
+        senderName,
+        transferNote,
+        receiptUrl,
+        Number(targetRow.id)
+      );
+
+      const variantSummary = [
+        String(targetRow.merch_title || "Merch"),
+        String(targetRow.selected_variant || ""),
+        targetRow.selected_size ? `Size ${String(targetRow.selected_size)}` : "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+
+      await sendAdminTransferAlertEmail({
+        orderReference: String(targetRow.reference),
+        eventTitle: `[MERCH] ${String(targetRow.event_title || "No Stress Event")}`,
+        tierName: variantSummary,
+        quantity: Number(targetRow.quantity || 1),
+        totalNgn: Number(targetRow.total_ngn || 0),
+        buyerName: String(targetRow.buyer_name || senderName),
+        buyerEmail: String(targetRow.buyer_email || ""),
+        buyerPhone: String(targetRow.buyer_phone || ""),
+        transferBank,
+        senderName,
+        transferNote,
+        receiptPath: receiptUrl,
+      });
+
+      return NextResponse.json({
+        ok: true,
+        payment_status: "awaiting_verification",
+        receiptUrl,
+        message:
+          "Receipt uploaded. Once your transfer is verified, you will receive a confirmation email with your merch pickup code.",
+      });
+    }
+
     await db.run(
       `UPDATE orders
        SET payment_status = 'awaiting_verification',
@@ -191,19 +294,19 @@ export async function POST(req: Request) {
       senderName,
       transferNote,
       receiptUrl,
-      Number(orderRow.id)
+      Number(targetRow.id)
     );
 
     // Notify Admin HQ via Resend so they can inspect the receipt and approve
     await sendAdminTransferAlertEmail({
-      orderReference: String(orderRow.reference),
-      eventTitle: String(orderRow.event_title || "No Stress Event"),
-      tierName: String(orderRow.tier_name || "Ticket"),
-      quantity: Number(orderRow.quantity || 1),
-      totalNgn: Number(orderRow.total_ngn || 0),
-      buyerName: String(orderRow.buyer_name || senderName),
-      buyerEmail: String(orderRow.buyer_email || ""),
-      buyerPhone: String(orderRow.buyer_phone || ""),
+      orderReference: String(targetRow.reference),
+      eventTitle: String(targetRow.event_title || "No Stress Event"),
+      tierName: String(targetRow.tier_name || "Ticket"),
+      quantity: Number(targetRow.quantity || 1),
+      totalNgn: Number(targetRow.total_ngn || 0),
+      buyerName: String(targetRow.buyer_name || senderName),
+      buyerEmail: String(targetRow.buyer_email || ""),
+      buyerPhone: String(targetRow.buyer_phone || ""),
       transferBank,
       senderName,
       transferNote,

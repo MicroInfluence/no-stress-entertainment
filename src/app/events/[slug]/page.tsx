@@ -23,6 +23,16 @@ interface TierItem {
   perks: string[];
 }
 
+interface EventMerchPreview {
+  id: number;
+  slug: string;
+  title: string;
+  price_ngn: number;
+  remaining: number;
+  images: string[];
+  variants: Array<{ name: string; image: string }>;
+}
+
 interface EventDetail {
   id: number;
   slug: string;
@@ -41,6 +51,7 @@ interface EventDetail {
   organizer_verified: number;
   highlights: string[];
   tiers: TierItem[];
+  merch?: EventMerchPreview[];
   saved: boolean;
 }
 
@@ -278,6 +289,16 @@ export default function EventDetailPage({
                   {minPrice === 0 ? "Claim Free Pass" : "Book Now"}
                 </a>
 
+                {event.merch && event.merch.length > 0 && (
+                  <Link
+                    href={`/merch?event=${encodeURIComponent(event.slug)}`}
+                    className="btn btn-black btn-full btn-sm"
+                    style={{ marginTop: 8 }}
+                  >
+                    Shop Event Merch ({formatNaira(Math.min(...event.merch.map((m) => m.price_ngn)))})
+                  </Link>
+                )}
+
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 10 }}>
                   <button type="button" onClick={handleToggleSave} className="btn btn-outline btn-sm">
                     {event.saved ? "Saved" : "Save"}
@@ -339,6 +360,87 @@ export default function EventDetailPage({
                 </div>
               </div>
             </div>
+
+            {event.merch && event.merch.length > 0 && (
+              <div className="panel" data-reveal="">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
+                  <div>
+                    <div style={{ fontSize: 11, textTransform: "uppercase", color: "var(--nse-blue)", fontWeight: 800, letterSpacing: "0.06em" }}>
+                      Official Event Merch
+                    </div>
+                    <h2 style={{ fontSize: 22, marginTop: 2 }}>
+                      {event.title} Merch Drop
+                    </h2>
+                  </div>
+                  <Link
+                    href={`/merch?event=${encodeURIComponent(event.slug)}`}
+                    className="btn btn-primary btn-sm"
+                  >
+                    Shop Official Merch
+                  </Link>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  {event.merch.map((m) => {
+                    const thumbs =
+                      m.variants.length > 0
+                        ? m.variants.map((v) => ({ label: v.name, src: v.image }))
+                        : m.images.map((src, i) => ({ label: `Photo ${i + 1}`, src }));
+                    return (
+                      <div
+                        key={m.id}
+                        className="merch-callout-row"
+                        style={{
+                          padding: 14,
+                          borderRadius: 14,
+                          background: "var(--nse-alabaster)",
+                          border: "1px solid var(--nse-border-light)",
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: "1 1 240px" }}>
+                          <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                            {thumbs.slice(0, 2).map((th, i) => (
+                              <img
+                                key={i}
+                                src={th.src}
+                                alt={`${m.title} ${th.label}`}
+                                style={{
+                                  width: 64,
+                                  height: 64,
+                                  borderRadius: 10,
+                                  objectFit: "contain",
+                                  background: "#070a12",
+                                  border: "1px solid rgba(11,15,25,0.12)",
+                                }}
+                              />
+                            ))}
+                          </div>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 800, fontSize: 16 }}>{m.title}</div>
+                            <div style={{ fontSize: 12, color: "var(--nse-slate)", marginTop: 2 }}>
+                              {m.variants.length > 0
+                                ? `Colors: ${m.variants.map((v) => v.name).join(" / ")}`
+                                : "Limited Edition"}
+                              {" · "}
+                              {m.remaining > 0 ? `${m.remaining} left` : "Sold Out"}
+                            </div>
+                            <div className="mono" style={{ fontSize: 15, fontWeight: 800, color: "var(--nse-blue)", marginTop: 4 }}>
+                              {m.price_ngn === 0 ? "FREE" : formatNaira(m.price_ngn)}
+                            </div>
+                          </div>
+                        </div>
+                        <Link
+                          href={`/merch?event=${encodeURIComponent(event.slug)}`}
+                          className="btn btn-black btn-sm"
+                        >
+                          Order Merch
+                        </Link>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="panel" data-reveal="" data-reveal-delay="1">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 14 }}>
