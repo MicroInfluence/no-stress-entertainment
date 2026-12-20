@@ -3,7 +3,8 @@ import { headers } from "next/headers";
 import React from "react";
 import { getDb, toPlain } from "@/lib/db";
 import { formatEventDate, formatNaira } from "@/lib/format";
-import { SITE_NAME, getAbsoluteUrl } from "@/lib/site";
+import { buildEventJsonLd } from "@/lib/seo";
+import { SITE_NAME, getAbsoluteUrl, getSiteUrl } from "@/lib/site";
 
 interface EventSeoRow {
   id: number;
@@ -16,6 +17,7 @@ interface EventSeoRow {
   venue: string;
   address: string;
   event_date: string;
+  created_at: string;
   cover_image: string;
   organizer_name: string;
   organization_name: string;
@@ -28,7 +30,7 @@ async function getEventForSeo(slug: string): Promise<EventSeoRow | null> {
     const db = await getDb();
     const row = await db.first<EventSeoRow>(
       `SELECT e.id, e.slug, e.title, e.tagline, e.description, e.vibe, e.city, e.venue, e.address,
-              e.event_date, e.cover_image, u.name as organizer_name, u.organization_name,
+              e.event_date, e.created_at, e.cover_image, u.name as organizer_name, u.organization_name,
               (SELECT MIN(price_ngn) FROM ticket_tiers WHERE event_id = e.id) as min_price_ngn,
               (SELECT SUM(quantity_total - quantity_sold) FROM ticket_tiers WHERE event_id = e.id) as remaining
        FROM events e
@@ -112,43 +114,7 @@ export default async function EventDetailLayout({
   const { slug } = await params;
   const ev = await getEventForSeo(slug);
 
-  const eventJsonLd = ev
-    ? {
-        "@context": "https://schema.org",
-        "@type": "Event",
-        name: ev.title,
-        description: ev.description,
-        startDate: ev.event_date,
-        eventStatus: "https://schema.org/EventScheduled",
-        eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-        image: [getAbsoluteUrl(ev.cover_image || "/opengraph-image", host, proto)],
-        location: {
-          "@type": "Place",
-          name: ev.venue,
-          address: {
-            "@type": "PostalAddress",
-            streetAddress: ev.address || ev.venue,
-            addressLocality: ev.city,
-            addressCountry: "NG",
-          },
-        },
-        organizer: {
-          "@type": "Organization",
-          name: ev.organization_name || ev.organizer_name || SITE_NAME,
-          url: getAbsoluteUrl("/", host, proto),
-        },
-        offers: {
-          "@type": "Offer",
-          url: getAbsoluteUrl(`/events/${ev.slug}`, host, proto),
-          price: ev.min_price_ngn ?? 0,
-          priceCurrency: "NGN",
-          availability:
-            ev.remaining !== null && ev.remaining <= 0
-              ? "https://schema.org/SoldOut"
-              : "https://schema.org/InStock",
-        },
-      }
-    : null;
+  const eventJsonLd = ev ? buildEventJsonLd(ev, getSiteUrl(host, proto), SITE_NAME) : null;
 
   return (
     <>

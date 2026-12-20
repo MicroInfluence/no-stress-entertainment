@@ -18,10 +18,16 @@ export default async function MerchPage({
   const params = await searchParams;
   const initialEventSlug = String(params?.event || "").trim();
 
-  const [initialMerch, merchEvents] = await Promise.all([
-    getPublishedMerch(),
-    getPublishedMerchEvents(),
-  ]);
+  let initialMerch: Awaited<ReturnType<typeof getPublishedMerch>> = [];
+  let merchEvents: Awaited<ReturnType<typeof getPublishedMerchEvents>> = [];
+  try {
+    [initialMerch, merchEvents] = await Promise.all([
+      getPublishedMerch(),
+      getPublishedMerchEvents(),
+    ]);
+  } catch (error) {
+    console.error("MerchPage load error:", error);
+  }
 
   return (
     <MerchClient
