@@ -59,6 +59,8 @@ const SCHEMA_STATEMENTS = [
     event_date TEXT NOT NULL,
     doors_open TEXT NOT NULL DEFAULT '6:00 PM',
     cover_image TEXT NOT NULL DEFAULT '',
+    gallery_images_json TEXT NOT NULL DEFAULT '[]',
+    performers_json TEXT NOT NULL DEFAULT '[]',
     featured INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'published',
     highlights_json TEXT NOT NULL DEFAULT '[]',
@@ -297,6 +299,20 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
       }
     }
     try {
+      await d1.prepare("SELECT performers_json, gallery_images_json FROM events LIMIT 1").first();
+    } catch {
+      try {
+        await d1.prepare("ALTER TABLE events ADD COLUMN performers_json TEXT NOT NULL DEFAULT '[]'").run();
+      } catch {
+        // Column already exists
+      }
+      try {
+        await d1.prepare("ALTER TABLE events ADD COLUMN gallery_images_json TEXT NOT NULL DEFAULT '[]'").run();
+      } catch {
+        // Column already exists
+      }
+    }
+    try {
       await d1.prepare("SELECT transfer_bank, transfer_sender_name, transfer_note, transfer_receipt_url FROM orders LIMIT 1").first();
     } catch {
       for (const col of [
@@ -494,6 +510,7 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
       doorsOpen: "Red Carpet 5:30 PM | Main Event 6:00 PM",
       coverImage: "/images/event-vickijazz-live-2.jpg",
       featured: 1,
+      performers: ["Vickijazz"],
       highlights: [
         "Headliner: Vickijazz Live 2.0",
         "Red Carpet: 5:30 PM | Main Event: 6:00 PM",
@@ -600,8 +617,8 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
 
     const evRes = await d1
       .prepare(
-        `INSERT INTO events (slug, organizer_id, title, tagline, description, vibe, city, venue, address, event_date, doors_open, cover_image, featured, status, highlights_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?)`
+        `INSERT INTO events (slug, organizer_id, title, tagline, description, vibe, city, venue, address, event_date, doors_open, cover_image, gallery_images_json, performers_json, featured, status, highlights_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', ?, ?, 'published', ?)`
       )
       .bind(
         ev.slug,
@@ -616,6 +633,7 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
         ev.eventDate,
         ev.doorsOpen,
         ev.coverImage,
+        JSON.stringify("performers" in ev && Array.isArray(ev.performers) ? ev.performers : []),
         ev.featured,
         JSON.stringify(ev.highlights)
       )
@@ -703,6 +721,14 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
         .run();
     }
   }
+
+  // Idempotently backfill Vickijazz performer on existing databases
+  await d1
+    .prepare(
+      `UPDATE events SET performers_json = '["Vickijazz"]'
+       WHERE slug = 'vickijazz-live-2' AND (performers_json IS NULL OR performers_json = '' OR performers_json = '[]')`
+    )
+    .run();
 
   globalThis.__nseD1Ready = true;
 }

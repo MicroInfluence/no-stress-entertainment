@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/components/AuthContext";
 import { CoverImageUpload } from "@/components/CoverImageUpload";
+import { GalleryImagesUpload } from "@/components/GalleryImagesUpload";
 import { EventEditorModal } from "@/components/EventEditorModal";
 import { QrCameraScanner } from "@/components/QrCameraScanner";
 import { ChangePasswordModal } from "@/components/ChangePasswordModal";
@@ -150,6 +151,8 @@ export default function OrganizerPage() {
   });
   const [doorsOpen, setDoorsOpen] = useState("9:00 PM");
   const [coverImage, setCoverImage] = useState("");
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [performersText, setPerformersText] = useState("");
   const [highlightsText, setHighlightsText] = useState(
     "Express QR Gate Entry, Top DJs, VIP Bottle Service"
   );
@@ -241,6 +244,8 @@ export default function OrganizerPage() {
           event_date: comingSoon ? "COMING_SOON" : eventDate,
           doors_open: comingSoon ? "Coming Soon" : doorsOpen,
           cover_image: coverImage,
+          gallery_images: galleryImages,
+          performers: performersText.split(",").map((s) => s.trim()).filter(Boolean),
           highlights: highlightsText.split(",").map((s) => s.trim()).filter(Boolean),
           tiers: tiers.map((t) => ({
             name: t.name,
@@ -267,6 +272,9 @@ export default function OrganizerPage() {
       setComingSoon(false);
       setVenue("");
       setAddress("");
+      setCoverImage("");
+      setGalleryImages([]);
+      setPerformersText("");
       await loadDashboard();
       setTab("events");
     } finally {
@@ -1171,6 +1179,23 @@ export default function OrganizerPage() {
                       required
                       label="Event Cover Photo / Flyer"
                     />
+
+                    <GalleryImagesUpload
+                      value={galleryImages}
+                      onChange={setGalleryImages}
+                    />
+
+                    <div className="form-group">
+                      <label className="form-label">
+                        Performers / Musicians / DJs (Optional, comma-separated)
+                      </label>
+                      <input
+                        className="input"
+                        value={performersText}
+                        onChange={(e) => setPerformersText(e.target.value)}
+                        placeholder="e.g. Vickijazz, Live Band, DJ ..."
+                      />
+                    </div>
 
                     <div className="form-group">
                       <label className="form-label">Full Event Description</label>

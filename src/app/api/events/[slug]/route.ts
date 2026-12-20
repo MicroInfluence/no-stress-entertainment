@@ -26,6 +26,8 @@ export interface StagedEventChanges {
   event_date: string;
   doors_open: string;
   cover_image: string;
+  gallery_images?: string[];
+  performers?: string[];
   highlights: string[];
   tiers?: EditableTierInput[];
   submitted_at?: string;
@@ -51,6 +53,40 @@ function parsePendingChanges(raw: unknown): StagedEventChanges | null {
   } catch {
     return null;
   }
+}
+
+function sanitizePerformers(raw: unknown): string[] {
+  const arr = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+    ? raw.split(",")
+    : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of arr) {
+    const cleaned = cleanText(item, 80);
+    if (cleaned && !seen.has(cleaned.toLowerCase())) {
+      seen.add(cleaned.toLowerCase());
+      out.push(cleaned);
+    }
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+
+function sanitizeGallery(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const safe = cleanSafeMediaUrl(item);
+    if (safe && !seen.has(safe)) {
+      seen.add(safe);
+      out.push(safe);
+    }
+    if (out.length >= 8) break;
+  }
+  return out;
 }
 
 function sanitizeTierInputs(rawTiers: unknown): EditableTierInput[] | undefined {
@@ -97,6 +133,14 @@ async function applyEventChanges(
   const nextCover =
     (changes.cover_image !== undefined ? cleanSafeMediaUrl(changes.cover_image) : "") ||
     String(current.cover_image || "");
+  const nextGalleryImages =
+    changes.gallery_images !== undefined
+      ? JSON.stringify(sanitizeGallery(changes.gallery_images))
+      : String(current.gallery_images_json || "[]");
+  const nextPerformers =
+    changes.performers !== undefined
+      ? JSON.stringify(sanitizePerformers(changes.performers))
+      : String(current.performers_json || "[]");
   const nextHighlights =
     changes.highlights !== undefined
       ? JSON.stringify(changes.highlights)
@@ -114,6 +158,8 @@ async function applyEventChanges(
          event_date = ?,
          doors_open = ?,
          cover_image = ?,
+         gallery_images_json = ?,
+         performers_json = ?,
          highlights_json = ?
      WHERE id = ?`,
     nextTitle,
@@ -126,6 +172,8 @@ async function applyEventChanges(
     nextDate,
     nextDoors,
     nextCover,
+    nextGalleryImages,
+    nextPerformers,
     nextHighlights,
     eventId
   );
@@ -241,6 +289,8 @@ export async function GET(
         pending_changes: pendingChanges,
         review_note: canSeeReviewState ? ev.review_note || "" : "",
         highlights: parseArr(ev.highlights_json),
+        performers: parseArr(ev.performers_json),
+        gallery_images: parseArr(ev.gallery_images_json),
         tiers,
         merch,
         saved,
@@ -350,6 +400,8 @@ export async function PATCH(
         body.event_date !== undefined ||
         body.doors_open !== undefined ||
         body.cover_image !== undefined ||
+        body.gallery_images !== undefined ||
+        body.performers !== undefined ||
         body.highlights !== undefined ||
         body.tiers !== undefined;
 
@@ -383,6 +435,10 @@ export async function PATCH(
             ? String(body.doors_open)
             : undefined,
           cover_image: body.cover_image !== undefined ? String(body.cover_image) : undefined,
+          gallery_images:
+            body.gallery_images !== undefined ? sanitizeGallery(body.gallery_images) : undefined,
+          performers:
+            body.performers !== undefined ? sanitizePerformers(body.performers) : undefined,
           highlights: body.highlights !== undefined ? parseArr(body.highlights) : undefined,
           tiers: sanitizeTierInputs(body.tiers),
         });
@@ -428,6 +484,14 @@ export async function PATCH(
         ? "Coming Soon"
         : cleanText(body.doors_open ?? existing.doors_open ?? "6:00 PM", 80),
       cover_image: safeCover,
+      gallery_images:
+        body.gallery_images !== undefined
+          ? sanitizeGallery(body.gallery_images)
+          : parseArr(existing.gallery_images_json),
+      performers:
+        body.performers !== undefined
+          ? sanitizePerformers(body.performers)
+          : parseArr(existing.performers_json),
       highlights:
         body.highlights !== undefined
           ? parseArr(body.highlights)

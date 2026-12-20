@@ -8,6 +8,8 @@ export interface EventJsonLdInput {
   event_date: string;
   created_at?: string | null;
   cover_image: string;
+  gallery_images?: string[];
+  performers?: string[];
   organizer_name: string;
   organization_name: string;
   min_price_ngn: number | null;
@@ -31,7 +33,7 @@ function resolveSeoAssetUrl(pathOrUrl: string, originUrl: string): string {
 }
 
 /**
- * Builds Schema.org Event JSON-LD with startDate, endDate, performer, and offers.validFrom.
+ * Builds Schema.org Event JSON-LD with startDate, endDate, performer(s), image array, and offers.validFrom.
  * Returns null for COMING_SOON / non-date values so Google Search Console does not flag invalid dates.
  */
 export function buildEventJsonLd(
@@ -48,6 +50,21 @@ export function buildEventJsonLd(
   const validFromIso = toIsoDate(ev.created_at) || startDateIso;
   const eventUrl = resolveSeoAssetUrl(`/events/${ev.slug}`, originUrl);
 
+  const rawImages = [ev.cover_image || "/opengraph-image", ...(ev.gallery_images || [])].filter(
+    Boolean
+  );
+  const images = Array.from(
+    new Set(rawImages.map((img) => resolveSeoAssetUrl(img, originUrl)))
+  );
+
+  const cleanPerformers = (ev.performers || []).map((p) => p.trim()).filter(Boolean);
+  const performer =
+    cleanPerformers.length === 1
+      ? { "@type": "MusicGroup", name: cleanPerformers[0] }
+      : cleanPerformers.length > 1
+      ? cleanPerformers.map((name) => ({ "@type": "MusicGroup", name }))
+      : { "@type": "PerformingGroup", name: ev.title };
+
   return {
     "@context": "https://schema.org",
     "@type": "Event",
@@ -57,7 +74,7 @@ export function buildEventJsonLd(
     endDate: endDateIso,
     eventStatus: "https://schema.org/EventScheduled",
     eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
-    image: [resolveSeoAssetUrl(ev.cover_image || "/opengraph-image", originUrl)],
+    image: images,
     location: {
       "@type": "Place",
       name: ev.venue,
@@ -73,10 +90,7 @@ export function buildEventJsonLd(
       name: ev.organization_name || ev.organizer_name || siteName,
       url: resolveSeoAssetUrl("/", originUrl),
     },
-    performer: {
-      "@type": "PerformingGroup",
-      name: ev.title,
-    },
+    performer,
     offers: {
       "@type": "Offer",
       url: eventUrl,

@@ -46,6 +46,8 @@ interface EventDetail {
   event_date: string;
   doors_open: string;
   cover_image: string;
+  gallery_images?: string[];
+  performers?: string[];
   organizer_name: string;
   organization_name: string;
   organizer_verified: number;
@@ -72,6 +74,8 @@ export default function EventDetailPage({
   const [buyerEmail, setBuyerEmail] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
   const [initializing, setInitializing] = useState(false);
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (user) {
@@ -93,6 +97,8 @@ export default function EventDetailPage({
         if (detailRes.ok) {
           const data = await detailRes.json();
           setEvent(data.event);
+          setActivePhotoIndex(0);
+          setLightboxUrl(null);
           if (data.event?.tiers?.length > 0) {
             setSelectedTierId(data.event.tiers[0].id);
           }
@@ -202,6 +208,10 @@ export default function EventDetailPage({
 
   const activeTier =
     event.tiers.find((t) => t.id === selectedTierId) || event.tiers[0];
+  const allPhotos = Array.from(
+    new Set([event.cover_image, ...(event.gallery_images || [])].filter(Boolean))
+  );
+  const activeHeroPhoto = allPhotos[activePhotoIndex] || event.cover_image;
   const minPrice =
     event.tiers.length > 0
       ? Math.min(...event.tiers.map((t) => t.price_ngn))
@@ -232,8 +242,29 @@ export default function EventDetailPage({
             </div>
 
             <div className="detail-hero-card-inner">
-              <div className="detail-hero-poster">
-                <img src={event.cover_image} alt={event.title} />
+              <div>
+                <div
+                  className="detail-hero-poster"
+                  style={{ cursor: activeHeroPhoto ? "zoom-in" : undefined }}
+                  onClick={() => activeHeroPhoto && setLightboxUrl(activeHeroPhoto)}
+                >
+                  <img src={activeHeroPhoto} alt={event.title} />
+                </div>
+                {allPhotos.length > 1 && (
+                  <div className="event-poster-thumbs">
+                    {allPhotos.map((photoUrl, idx) => (
+                      <button
+                        key={photoUrl}
+                        type="button"
+                        aria-label={`View photo ${idx + 1}`}
+                        className={`event-poster-thumb-btn ${idx === activePhotoIndex ? "active" : ""}`}
+                        onClick={() => setActivePhotoIndex(idx)}
+                      >
+                        <img src={photoUrl} alt={`${event.title} photo ${idx + 1}`} />
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -243,6 +274,11 @@ export default function EventDetailPage({
                 <p style={{ fontSize: 14, color: "#9ec0ff", fontWeight: 600, marginTop: 8 }}>
                   By {event.organization_name || event.organizer_name}
                 </p>
+                {event.performers && event.performers.length > 0 && (
+                  <div style={{ fontSize: 13, color: "#cfe0ff", fontWeight: 600, marginTop: 6 }}>
+                    Featuring: {event.performers.join(", ")}
+                  </div>
+                )}
                 <p style={{ fontSize: 15, color: "#d5e0f5", marginTop: 12, maxWidth: 620, lineHeight: 1.65 }}>
                   {event.tagline}
                 </p>
@@ -289,7 +325,40 @@ export default function EventDetailPage({
                   {minPrice === 0 ? "Claim Free Pass" : "Book Now"}
                 </a>
 
-                {event.merch && event.merch.length > 0 && (
+                {allPhotos.length > 1 && (
+              <div className="panel" data-reveal="">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+                  <div>
+                    <div style={{ fontSize: 11, textTransform: "uppercase", color: "var(--nse-blue)", fontWeight: 800, letterSpacing: "0.06em" }}>
+                      Visual Highlights
+                    </div>
+                    <h2 style={{ fontSize: 22, marginTop: 2 }}>
+                      Event Photo Gallery ({allPhotos.length})
+                    </h2>
+                  </div>
+                  <span style={{ fontSize: 12, color: "var(--nse-slate-light)" }}>
+                    Tap any photo to expand
+                  </span>
+                </div>
+                <div className="event-gallery-grid">
+                  {allPhotos.map((photoUrl, idx) => (
+                    <button
+                      key={photoUrl}
+                      type="button"
+                      className="event-gallery-tile"
+                      onClick={() => {
+                        setActivePhotoIndex(idx);
+                        setLightboxUrl(photoUrl);
+                      }}
+                    >
+                      <img src={photoUrl} alt={`${event.title} gallery photo ${idx + 1}`} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {event.merch && event.merch.length > 0 && (
                   <Link
                     href={`/merch?event=${encodeURIComponent(event.slug)}`}
                     className="btn btn-black btn-full btn-sm"
@@ -322,6 +391,19 @@ export default function EventDetailPage({
               <p style={{ fontSize: 15, color: "var(--nse-slate)", lineHeight: 1.78 }}>
                 {event.description}
               </p>
+
+              {event.performers && event.performers.length > 0 && (
+                <div style={{ marginTop: 24 }}>
+                  <h3 style={{ fontSize: 16, marginBottom: 10 }}>Performers &amp; Musicians</h3>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {event.performers.map((artist) => (
+                      <span key={artist} className="badge badge-black">
+                        {artist}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {event.highlights.length > 0 && (
                 <div style={{ marginTop: 24 }}>
@@ -360,6 +442,39 @@ export default function EventDetailPage({
                 </div>
               </div>
             </div>
+
+            {allPhotos.length > 1 && (
+              <div className="panel" data-reveal="">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
+                  <div>
+                    <div style={{ fontSize: 11, textTransform: "uppercase", color: "var(--nse-blue)", fontWeight: 800, letterSpacing: "0.06em" }}>
+                      Visual Highlights
+                    </div>
+                    <h2 style={{ fontSize: 22, marginTop: 2 }}>
+                      Event Photo Gallery ({allPhotos.length})
+                    </h2>
+                  </div>
+                  <span style={{ fontSize: 12, color: "var(--nse-slate-light)" }}>
+                    Tap any photo to expand
+                  </span>
+                </div>
+                <div className="event-gallery-grid">
+                  {allPhotos.map((photoUrl, idx) => (
+                    <button
+                      key={photoUrl}
+                      type="button"
+                      className="event-gallery-tile"
+                      onClick={() => {
+                        setActivePhotoIndex(idx);
+                        setLightboxUrl(photoUrl);
+                      }}
+                    >
+                      <img src={photoUrl} alt={`${event.title} gallery photo ${idx + 1}`} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {event.merch && event.merch.length > 0 && (
               <div className="panel" data-reveal="">
@@ -691,6 +806,72 @@ export default function EventDetailPage({
             </div>
           </div>
         </section>
+      )}
+      {lightboxUrl && (
+        <div className="modal-backdrop" onClick={() => setLightboxUrl(null)}>
+          <div
+            className="modal-card"
+            style={{ maxWidth: 820, width: "100%", overflow: "hidden" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div style={{ fontWeight: 800, fontSize: 16 }}>
+                {event.title} ({allPhotos.indexOf(lightboxUrl) + 1} / {allPhotos.length})
+              </div>
+              <button
+                type="button"
+                className="modal-close"
+                onClick={() => setLightboxUrl(null)}
+                aria-label="Close photo preview"
+              >
+                Close
+              </button>
+            </div>
+            <div style={{ background: "#070a12", display: "flex", justifyContent: "center", alignItems: "center", maxHeight: "75vh" }}>
+              <img
+                src={lightboxUrl}
+                alt={event.title}
+                style={{ width: "100%", maxHeight: "75vh", objectFit: "contain", display: "block" }}
+              />
+            </div>
+            {allPhotos.length > 1 && (
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "12px 18px",
+                  background: "var(--nse-white)",
+                }}
+              >
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => {
+                    const cur = Math.max(0, allPhotos.indexOf(lightboxUrl));
+                    const prevIdx = (cur - 1 + allPhotos.length) % allPhotos.length;
+                    setActivePhotoIndex(prevIdx);
+                    setLightboxUrl(allPhotos[prevIdx]);
+                  }}
+                >
+                  Previous Photo
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => {
+                    const cur = Math.max(0, allPhotos.indexOf(lightboxUrl));
+                    const nextIdx = (cur + 1) % allPhotos.length;
+                    setActivePhotoIndex(nextIdx);
+                    setLightboxUrl(allPhotos[nextIdx]);
+                  }}
+                >
+                  Next Photo
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </main>
   );

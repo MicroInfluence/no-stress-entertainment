@@ -19,6 +19,8 @@ interface EventSeoRow {
   event_date: string;
   created_at: string;
   cover_image: string;
+  gallery_images_json?: string;
+  performers_json?: string;
   organizer_name: string;
   organization_name: string;
   min_price_ngn: number | null;
@@ -30,7 +32,8 @@ async function getEventForSeo(slug: string): Promise<EventSeoRow | null> {
     const db = await getDb();
     const row = await db.first<EventSeoRow>(
       `SELECT e.id, e.slug, e.title, e.tagline, e.description, e.vibe, e.city, e.venue, e.address,
-              e.event_date, e.created_at, e.cover_image, u.name as organizer_name, u.organization_name,
+              e.event_date, e.created_at, e.cover_image, e.gallery_images_json, e.performers_json,
+              u.name as organizer_name, u.organization_name,
               (SELECT MIN(price_ngn) FROM ticket_tiers WHERE event_id = e.id) as min_price_ngn,
               (SELECT SUM(quantity_total - quantity_sold) FROM ticket_tiers WHERE event_id = e.id) as remaining
        FROM events e
@@ -101,6 +104,16 @@ export async function generateMetadata({
   };
 }
 
+function safeParseStringArray(raw: unknown): string[] {
+  if (typeof raw !== "string") return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map((x) => String(x).trim()).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
 export default async function EventDetailLayout({
   children,
   params,
@@ -114,7 +127,17 @@ export default async function EventDetailLayout({
   const { slug } = await params;
   const ev = await getEventForSeo(slug);
 
-  const eventJsonLd = ev ? buildEventJsonLd(ev, getSiteUrl(host, proto), SITE_NAME) : null;
+  const eventJsonLd = ev
+    ? buildEventJsonLd(
+        {
+          ...ev,
+          gallery_images: safeParseStringArray(ev.gallery_images_json),
+          performers: safeParseStringArray(ev.performers_json),
+        },
+        getSiteUrl(host, proto),
+        SITE_NAME
+      )
+    : null;
 
   return (
     <>

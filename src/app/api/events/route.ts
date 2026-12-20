@@ -31,10 +31,10 @@ export async function GET(req: Request) {
     }
     if (q) {
       conditions.push(
-        "(LOWER(e.title) LIKE ? OR LOWER(e.venue) LIKE ? OR LOWER(e.tagline) LIKE ? OR LOWER(e.city) LIKE ?)"
+        "(LOWER(e.title) LIKE ? OR LOWER(e.venue) LIKE ? OR LOWER(e.tagline) LIKE ? OR LOWER(e.city) LIKE ? OR LOWER(e.performers_json) LIKE ?)"
       );
       const pattern = `%${q}%`;
-      params.push(pattern, pattern, pattern, pattern);
+      params.push(pattern, pattern, pattern, pattern, pattern);
     }
 
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -77,6 +77,8 @@ export async function GET(req: Request) {
       return {
         ...ev,
         highlights: safeParseJsonArray(ev.highlights_json),
+        performers: safeParseJsonArray(ev.performers_json),
+        gallery_images: safeParseJsonArray(ev.gallery_images_json),
         tiers: evTiers,
         min_price_ngn: minPrice,
         total_capacity: totalCapacity,
@@ -118,12 +120,9 @@ export async function POST(req: Request) {
       ? "Coming Soon"
       : cleanText(body.doors_open || "8:00 PM", 80);
     const coverImage = cleanSafeMediaUrl(body.cover_image);
-    const highlights = Array.isArray(body.highlights)
-      ? body.highlights
-          .map((h: unknown) => cleanText(h, 160))
-          .filter(Boolean)
-          .slice(0, 10)
-      : [];
+    const galleryImages = sanitizeGalleryUrls(body.gallery_images, 8);
+    const performers = sanitizeStringList(body.performers, 80, 12);
+    const highlights = sanitizeStringList(body.highlights, 160, 10);
     const tiers = Array.isArray(body.tiers) ? body.tiers.slice(0, 10) : [];
 
     if (!title || !venue || !eventDateRaw || !description || !coverImage || tiers.length === 0) {
@@ -156,8 +155,8 @@ export async function POST(req: Request) {
     const initialStatus = user.role === "admin" ? "published" : "pending";
 
     const evRes = await db.run(
-      `INSERT INTO events (slug, organizer_id, title, tagline, description, vibe, city, venue, address, event_date, doors_open, cover_image, featured, status, highlights_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+      `INSERT INTO events (slug, organizer_id, title, tagline, description, vibe, city, venue, address, event_date, doors_open, cover_image, gallery_images_json, performers_json, featured, status, highlights_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
       slug,
       user.id,
       title,
@@ -170,6 +169,8 @@ export async function POST(req: Request) {
       normalizedEventDate,
       doorsOpen,
       coverImage,
+      JSON.stringify(galleryImages),
+      JSON.stringify(performers),
       initialStatus,
       JSON.stringify(highlights)
     );
@@ -222,4 +223,38 @@ function safeParseJsonArray(raw: unknown): string[] {
   } catch {
     return [];
   }
+}
+
+function sanitizeStringList(raw: unknown, maxLen: number, maxItems: number): string[] {
+  const arr = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+    ? raw.split(",")
+    : [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of arr) {
+    const cleaned = cleanText(item, maxLen);
+    if (cleaned && !seen.has(cleaned.toLowerCase())) {
+      seen.add(cleaned.toLowerCase());
+      out.push(cleaned);
+    }
+    if (out.length >= maxItems) break;
+  }
+  return out;
+}
+
+function sanitizeGalleryUrls(raw: unknown, maxItems = 8): string[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of raw) {
+    const safe = cleanSafeMediaUrl(item);
+    if (safe && !seen.has(safe)) {
+      seen.add(safe);
+      out.push(safe);
+    }
+    if (out.length >= maxItems) break;
+  }
+  return out;
 }

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { COMING_SOON_DATE, EVENT_VIBES, isComingSoonDate } from "@/lib/format";
 import { NIGERIA_CITIES } from "@/lib/site";
 import { CoverImageUpload } from "./CoverImageUpload";
+import { GalleryImagesUpload } from "./GalleryImagesUpload";
 
 interface TierFormRow {
   id?: number;
@@ -56,6 +57,8 @@ export function EventEditorModal({
   const [eventDate, setEventDate] = useState("");
   const [doorsOpen, setDoorsOpen] = useState("6:00 PM");
   const [coverImage, setCoverImage] = useState("");
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
+  const [performersText, setPerformersText] = useState("");
   const [highlightsText, setHighlightsText] = useState("");
   const [status, setStatus] = useState("published");
   const [featured, setFeatured] = useState(false);
@@ -102,6 +105,19 @@ export function EventEditorModal({
           detectedComingSoon ? "6:00 PM" : String(source.doors_open || ev.doors_open || "6:00 PM")
         );
         setCoverImage(String(source.cover_image || ev.cover_image || ""));
+        const gal = Array.isArray(source.gallery_images)
+          ? source.gallery_images.map(String)
+          : Array.isArray(ev.gallery_images)
+          ? ev.gallery_images.map(String)
+          : [];
+        setGalleryImages(gal);
+
+        const perf = Array.isArray(source.performers)
+          ? source.performers.map(String)
+          : Array.isArray(ev.performers)
+          ? ev.performers.map(String)
+          : [];
+        setPerformersText(perf.join(", "));
 
         const hl = Array.isArray(source.highlights)
           ? source.highlights
@@ -203,6 +219,11 @@ export function EventEditorModal({
           : undefined,
         doors_open: comingSoon ? "Coming Soon" : doorsOpen.trim(),
         cover_image: coverImage.trim(),
+        gallery_images: galleryImages,
+        performers: performersText
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
         highlights: highlightsText
           .split(/\r?\n/)
           .map((s) => s.trim())
@@ -485,10 +506,27 @@ export function EventEditorModal({
                 />
               </div>
 
+              <div className="form-group">
+                <label className="form-label">
+                  Performers / Musicians / DJs (Optional, comma-separated)
+                </label>
+                <input
+                  className="input"
+                  value={performersText}
+                  onChange={(e) => setPerformersText(e.target.value)}
+                  placeholder="e.g. Vickijazz, Live Band, DJ ..."
+                />
+              </div>
+
               <CoverImageUpload
                 value={coverImage}
                 onChange={setCoverImage}
                 label="Event Cover Photo / Flyer"
+              />
+
+              <GalleryImagesUpload
+                value={galleryImages}
+                onChange={setGalleryImages}
               />
 
               {mode === "admin" && (

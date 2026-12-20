@@ -23,6 +23,8 @@ interface PendingPayload {
   event_date: string;
   doors_open: string;
   cover_image: string;
+  gallery_images?: string[];
+  performers?: string[];
   highlights?: string[];
   tiers?: ReviewTier[];
   submitted_at?: string;
@@ -42,6 +44,8 @@ interface LiveEventDetail {
   event_date: string;
   doors_open: string;
   cover_image: string;
+  gallery_images?: string[];
+  performers?: string[];
   status: string;
   organizer_name: string;
   organization_name: string;
@@ -147,6 +151,16 @@ export function EventReviewModal({
     compare("Event Date", formatEventDate(event.event_date), formatEventDate(pending.event_date));
     compare("Doors Open", event.doors_open, pending.doors_open);
     compare("Poster / Cover", event.cover_image, pending.cover_image);
+    compare(
+      "Gallery Photos",
+      (event.gallery_images || []).join(" | "),
+      (pending.gallery_images || []).join(" | ")
+    );
+    compare(
+      "Performers / Musicians",
+      (event.performers || []).join(", "),
+      (pending.performers || []).join(", ")
+    );
     compare(
       "Highlights",
       (event.highlights || []).join(" | "),
@@ -340,6 +354,32 @@ export function EventReviewModal({
                   <div>
                     <strong>Vibe:</strong> {event.vibe}
                   </div>
+                  {event.performers && event.performers.length > 0 && (
+                    <div>
+                      <strong>Performers / Musicians:</strong> {event.performers.join(", ")}
+                    </div>
+                  )}
+                  {event.gallery_images && event.gallery_images.length > 0 && (
+                    <div>
+                      <strong>Additional Gallery Photos ({event.gallery_images.length}):</strong>
+                      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 6 }}>
+                        {event.gallery_images.map((url, idx) => (
+                          <img
+                            key={url}
+                            src={url}
+                            alt={`Gallery ${idx + 1}`}
+                            style={{
+                              width: 56,
+                              height: 56,
+                              borderRadius: 8,
+                              objectFit: "cover",
+                              border: "1px solid var(--nse-border-light)",
+                            }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div>
                     <strong>Tagline:</strong> {event.tagline || "(none)"}
                   </div>
