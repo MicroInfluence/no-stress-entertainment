@@ -31,6 +31,6 @@ const nextConfig: NextConfig = {
 
 export default nextConfig;
 
-if (process.env.NODE_ENV === "development") {
+if (process.env.NODE_ENV === "development" && process.env.NSE_LOCAL_SQLITE !== "1") {
   initOpenNextCloudflareForDev();
 }

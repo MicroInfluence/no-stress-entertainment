@@ -15,6 +15,8 @@ export interface DbClient {
 
 declare global {
   var __nseD1Ready: boolean | undefined;
+  var __nseLocalSqlite: unknown | undefined;
+  var __nseLocalSqliteReady: boolean | undefined;
 }
 
 export function toPlain<T>(row: unknown): T {
@@ -733,10 +735,124 @@ async function ensureD1Bootstrap(d1: D1Database, envMap: Record<string, unknown>
   globalThis.__nseD1Ready = true;
 }
 
+interface LocalSqliteStatement {
+  get(...params: unknown[]): unknown;
+  all(...params: unknown[]): unknown[];
+  run(...params: unknown[]): { lastInsertRowid?: number | bigint; changes?: number | bigint };
+}
+
+interface LocalSqliteDatabase {
+  exec(sql: string): void;
+  prepare(sql: string): LocalSqliteStatement;
+}
+
+async function createLocalDevD1Shim(): Promise<D1Database> {
+  if (process.env.NODE_ENV !== "development") {
+    throw new Error("Local SQLite shim is only permitted in development mode.");
+  }
+
+  let sqliteDb = globalThis.__nseLocalSqlite as LocalSqliteDatabase | undefined;
+  if (!sqliteDb) {
+    const sqliteSpec = ["node", "sqlite"].join(":");
+    const fsSpec = ["node", "fs"].join(":");
+    const pathSpec = ["node", "path"].join(":");
+
+    const [sqliteMod, fsMod, pathMod] = await Promise.all([
+      import(/* webpackIgnore: true */ sqliteSpec),
+      import(/* webpackIgnore: true */ fsSpec),
+      import(/* webpackIgnore: true */ pathSpec),
+    ]);
+
+    const dataDir = pathMod.join(process.cwd(), "data");
+    fsMod.mkdirSync(dataDir, { recursive: true });
+    const dbPath = pathMod.join(dataDir, "local-dev.db");
+
+    const DatabaseSyncCtor = sqliteMod.DatabaseSync as new (p: string) => LocalSqliteDatabase;
+    sqliteDb = new DatabaseSyncCtor(dbPath);
+    sqliteDb.exec("PRAGMA foreign_keys = ON;");
+    globalThis.__nseLocalSqlite = sqliteDb;
+  }
+
+  const dbInstance = sqliteDb;
+
+  const makePrepared = (sql: string, boundParams: unknown[] = []) => ({
+    bind(...params: unknown[]) {
+      return makePrepared(sql, sanitizeParams(params));
+    },
+    async first<T = Record<string, unknown>>(colName?: string): Promise<T | null> {
+      const stmt = dbInstance.prepare(sql);
+      const row = stmt.get(...boundParams) as Record<string, unknown> | undefined;
+      if (!row) return null;
+      const plain = toPlain<Record<string, unknown>>(row);
+      if (colName) return (plain[colName] ?? null) as T | null;
+      return plain as T;
+    },
+    async all<T = Record<string, unknown>>() {
+      const stmt = dbInstance.prepare(sql);
+      const rows = stmt.all(...boundParams);
+      return {
+        results: toPlainArray<T>(rows),
+        success: true,
+        meta: {},
+      };
+    },
+    async run() {
+      const stmt = dbInstance.prepare(sql);
+      const info = stmt.run(...boundParams);
+      return {
+        results: [],
+        success: true,
+        meta: {
+          last_row_id: Number(info.lastInsertRowid ?? 0),
+          changes: Number(info.changes ?? 0),
+        },
+      };
+    },
+  });
+
+  const shim = {
+    prepare(sql: string) {
+      return makePrepared(sql);
+    },
+    async batch(stmts: Array<{ run: () => Promise<unknown> }>) {
+      const results: unknown[] = [];
+      for (const s of stmts) {
+        results.push(await s.run());
+      }
+      return results;
+    },
+    async exec(sql: string) {
+      dbInstance.exec(sql);
+      return { count: 1, duration: 0 };
+    },
+  };
+
+  return shim as unknown as D1Database;
+}
+
 export async function getDb(): Promise<DbClient> {
-  const { env } = await getCloudflareContext({ async: true });
-  const envMap = env as unknown as Record<string, unknown>;
-  const d1 = envMap.DB as D1Database | undefined;
+  let d1: D1Database | undefined;
+  let envMap: Record<string, unknown> = {};
+
+  const forceLocalSqlite =
+    process.env.NODE_ENV === "development" && process.env.NSE_LOCAL_SQLITE === "1";
+
+  if (!forceLocalSqlite) {
+    try {
+      const { env } = await getCloudflareContext({ async: true });
+      envMap = env as unknown as Record<string, unknown>;
+      d1 = envMap.DB as D1Database | undefined;
+    } catch (err) {
+      if (process.env.NODE_ENV !== "development") {
+        throw err;
+      }
+    }
+  }
+
+  if (!d1 && process.env.NODE_ENV === "development") {
+    d1 = await createLocalDevD1Shim();
+    envMap = { ...process.env };
+  }
 
   if (!d1) {
     throw new Error(
@@ -775,7 +891,17 @@ export async function getDb(): Promise<DbClient> {
 }
 
 export async function getMediaBucket(): Promise<R2Bucket | null> {
-  const { env } = await getCloudflareContext({ async: true });
-  const envMap = env as unknown as Record<string, unknown>;
-  return (envMap.MEDIA_BUCKET as R2Bucket | undefined) ?? null;
+  if (process.env.NODE_ENV === "development" && process.env.NSE_LOCAL_SQLITE === "1") {
+    return null;
+  }
+  try {
+    const { env } = await getCloudflareContext({ async: true });
+    const envMap = env as unknown as Record<string, unknown>;
+    return (envMap.MEDIA_BUCKET as R2Bucket | undefined) ?? null;
+  } catch (err) {
+    if (process.env.NODE_ENV === "development") {
+      return null;
+    }
+    throw err;
+  }
 }
